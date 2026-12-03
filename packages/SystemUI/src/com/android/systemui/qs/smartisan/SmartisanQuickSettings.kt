@@ -98,15 +98,53 @@ object SmartisanQs {
     fun isEnabled(context: Context): Boolean =
         context.resources.getBoolean(R.bool.config_smartisanQuickSettings)
 
-    /** [context] with night mode off when the Smartisan shade is on, else [context]. */
+    /**
+     * Recolours light notification text for the white Smartisan cards. Notification.Builder keeps
+     * the night-mode palette (recoverBuilder rebuilds its context without our configuration
+     * override), and the framework is off limits, so the inflated views are fixed up instead.
+     * Near-white text becomes dark grey, light accent colours (action buttons) are darkened.
+     */
     @JvmStatic
-    fun lightContext(context: Context): Context {
-        if (!context.resources.getBoolean(R.bool.config_smartisanShade)) return context
-        val config = android.content.res.Configuration(context.resources.configuration)
-        config.uiMode =
-            (config.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                android.content.res.Configuration.UI_MODE_NIGHT_NO
-        return context.createConfigurationContext(config)
+    fun fixNotificationColors(systemUiContext: Context, root: android.view.View?) {
+        // root.resources belongs to the notification's app, so the flag is read from SystemUI.
+        if (root == null || !isShadeEnabled(systemUiContext)) return
+        fixColors(root)
+    }
+
+    @JvmStatic
+    fun isShadeEnabled(context: Context): Boolean =
+        context.resources.getBoolean(R.bool.config_smartisanShade)
+
+    private fun fixColors(root: android.view.View) {
+        if (root is android.widget.TextView) {
+            val tv = root
+            val c = tv.currentTextColor
+            if (android.graphics.Color.alpha(c) > 40 &&
+                    androidx.core.graphics.ColorUtils.calculateLuminance(c) > 0.45) {
+                tv.setTextColor(darkenForWhiteCard(c))
+            }
+            val hint = tv.currentHintTextColor
+            if (android.graphics.Color.alpha(hint) > 40 &&
+                    androidx.core.graphics.ColorUtils.calculateLuminance(hint) > 0.45) {
+                tv.setHintTextColor(darkenForWhiteCard(hint))
+            }
+        }
+        if (root is android.view.ViewGroup) {
+            for (i in 0 until root.childCount) fixColors(root.getChildAt(i))
+        }
+    }
+
+    private fun darkenForWhiteCard(color: Int): Int {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(color, hsv)
+        if (hsv[1] < 0.25f) {
+            // Neutral light text: primary stays strong, secondary lighter.
+            val lum = androidx.core.graphics.ColorUtils.calculateLuminance(color)
+            return if (lum > 0.7) 0xDE000000.toInt() else 0x99000000.toInt()
+        }
+        hsv[2] = hsv[2] * 0.45f
+        hsv[1] = minOf(1f, hsv[1] * 1.2f)
+        return android.graphics.Color.HSVToColor(android.graphics.Color.alpha(color), hsv)
     }
 
     /** A11 `close_drag_panel_bg_color`, the panel behind both shade pages. */
