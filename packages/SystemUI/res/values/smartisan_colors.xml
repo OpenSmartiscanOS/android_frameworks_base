@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OpenSmartiscanOS: colors from A11 SmartisanSystemUI. The shade is light in both themes, as on
+     Smartisan OS (SmartisanSystemUI ships no night variants for these). -->
+<resources>
+    <!-- close_drag_panel_bg_color -->
+    <color name="smartisan_shade_panel">#ccfafafa</color>
+</resources>

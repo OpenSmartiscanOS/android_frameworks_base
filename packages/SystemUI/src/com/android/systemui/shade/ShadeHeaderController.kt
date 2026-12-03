@@ -62,6 +62,7 @@ import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.qs.ChipVisibilityListener
 import com.android.systemui.qs.HeaderPrivacyIconsController
+import com.android.internal.policy.SystemBarUtils
 import com.android.systemui.res.R
 import com.android.systemui.shade.ShadeHeaderController.Companion.HEADER_TRANSITION_ID
 import com.android.systemui.shade.ShadeHeaderController.Companion.LARGE_SCREEN_HEADER_CONSTRAINT
@@ -536,7 +537,26 @@ constructor(
         }
     }
 
+    private val smartisanShade: Boolean
+        get() = resources.getBoolean(R.bool.config_smartisanShade)
+
     private fun loadConstraints() {
+        if (smartisanShade) {
+            // Smartisan OS: one static layout for QQS and QS, icons inside the status bar strip.
+            val strip = SystemBarUtils.getStatusBarHeight(context)
+            listOf(QQS_HEADER_CONSTRAINT, QS_HEADER_CONSTRAINT).forEach { id ->
+                header.getConstraintSet(id).apply {
+                    load(context, resources.getXml(R.xml.smartisan_shade_header))
+                    constrainHeight(R.id.carrier_group, strip)
+                    constrainHeight(R.id.shade_header_system_icons, strip)
+                    constrainHeight(R.id.privacy_container, strip)
+                }
+            }
+            header
+                .getConstraintSet(LARGE_SCREEN_HEADER_CONSTRAINT)
+                .load(context, resources.getXml(R.xml.large_screen_shade_header))
+            return
+        }
         // Use resources.getXml instead of passing the resource id due to bug b/205018300
         header
             .getConstraintSet(QQS_HEADER_CONSTRAINT)
@@ -602,7 +622,12 @@ constructor(
             changes += combinedShadeHeadersConstraintManager.emptyCutoutConstraints()
         }
 
-        view.setPadding(view.paddingLeft, sbInsets.top, view.paddingRight, view.paddingBottom)
+        view.setPadding(
+            view.paddingLeft,
+            if (smartisanShade) 0 else sbInsets.top,
+            view.paddingRight,
+            view.paddingBottom,
+        )
         view.updateAllConstraints(changes)
         updateBatteryMode()
     }

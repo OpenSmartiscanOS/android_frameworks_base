@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OpenSmartiscanOS: shade header constraints for the Smartisan OS shade, used for both the QQS and
+  QS states so the header never animates (A11 SmartisanStatusBarExpandedHeader is static).
+  Only the black status bar strip is kept here: carrier name on the left, privacy chip, status
+  icons and battery on the right. The big clock and date are drawn by SmartisanShadeHeaderContent.
+  Heights are set to the status bar height in ShadeHeaderController.
+-->
+<ConstraintSet
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/smartisan_header_constraint">
+
+    <Constraint android:id="@+id/clock">
+        <Layout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:layout_constraintStart_toStartOf="@id/begin_guide"
+            app:layout_constraintTop_toTopOf="parent" />
+        <PropertySet android:visibility="gone" android:alpha="0" />
+    </Constraint>
+
+    <Constraint android:id="@+id/date">
+        <Layout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:layout_constraintStart_toStartOf="@id/begin_guide"
+            app:layout_constraintTop_toTopOf="parent" />
+        <PropertySet android:visibility="gone" android:alpha="0" />
+    </Constraint>
+
+    <Constraint android:id="@+id/carrier_group">
+        <Layout
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/large_screen_shade_header_min_height"
+            app:layout_constraintStart_toStartOf="@id/begin_guide"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintHorizontal_bias="0" />
+        <PropertySet android:alpha="1" />
+    </Constraint>
+
+    <Constraint android:id="@+id/shade_header_system_icons">
+        <Layout
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/large_screen_shade_header_min_height"
+            app:layout_constraintEnd_toEndOf="@id/end_guide"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintHorizontal_bias="1" />
+    </Constraint>
+
+    <Constraint android:id="@+id/privacy_container">
+        <Layout
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/large_screen_shade_header_min_height"
+            app:layout_constraintEnd_toStartOf="@id/shade_header_system_icons"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintHorizontal_bias="1" />
+    </Constraint>
+</ConstraintSet>

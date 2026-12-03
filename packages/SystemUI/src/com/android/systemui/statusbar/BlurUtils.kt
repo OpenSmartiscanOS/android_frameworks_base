@@ -48,7 +48,7 @@ import javax.inject.Inject
 open class BlurUtils
 @Inject
 constructor(
-    @Main resources: Resources,
+    @Main private val resources: Resources,
     blurConfig: BlurConfig,
     private val crossWindowBlurListeners: CrossWindowBlurListeners,
     dumpManager: DumpManager,
@@ -254,6 +254,8 @@ constructor(
 
     private fun supportsBlursOnWindowsBase(): Boolean {
         return CROSS_WINDOW_BLUR_SUPPORTED &&
+            // Smartisan OS draws a translucent panel over the app, never a blur.
+            !resources.getBoolean(com.android.systemui.res.R.bool.config_smartisanShade) &&
             ActivityManager.isHighEndGfx() &&
             !SystemProperties.getBoolean("persist.sysui.disableBlur", false)
     }

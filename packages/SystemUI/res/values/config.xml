@@ -101,8 +101,11 @@
     <!-- The number of columns that the top level tiles span in the QuickSettings -->
 
     <!-- The default tiles to display in QuickSettings -->
+    <!-- OpenSmartiscanOS: Smartisan OS default toggles, in A11 quick_settings_tiles_default order
+         (wifi,cell,airplane,bt,dnd,protecteyes,powersave,rotation,flashlight,keepscreenon) plus
+         location and hotspot. -->
     <string name="quick_settings_tiles_default" translatable="false">
-        internet,bt,flashlight,dnd,alarm,airplane,controls,wallet,rotation,battery,cast,screenrecord,mictoggle,cameratoggle,custom(com.android.permissioncontroller/.permission.service.v33.SafetyCenterQsTileService)
+        wifi,cell,airplane,bt,dnd,night,battery,rotation,flashlight,caffeine,location,hotspot
     </string>
 
     <!-- The default tiles to display in QuickSettings with the new UI -->

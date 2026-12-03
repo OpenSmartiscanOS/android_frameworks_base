@@ -182,6 +182,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import lineageos.providers.LineageSettings
+import com.android.systemui.qs.smartisan.SmartisanQs
+import com.android.systemui.qs.smartisan.SmartisanQsPanel
+import com.android.systemui.qs.smartisan.SmartisanSettingsButton
+import com.android.systemui.qs.smartisan.SmartisanShadeHeaderContent
 
 @SuppressLint("ValidFragment")
 class QSFragmentCompose
@@ -704,8 +708,38 @@ constructor(
         }
     }
 
+    /** Smartisan OS notifications page: just the header; notifications start right below it. */
+    @Composable
+    private fun ContentScope.SmartisanQuickQuickSettingsElement(modifier: Modifier = Modifier) {
+        DisposableEffect(Unit) {
+            qqsVisible.value = true
+
+            onDispose { qqsVisible.value = false }
+        }
+        Column(modifier = modifier.sysuiResTag(ResIdTags.quickQsPanel)) {
+            SmartisanShadeHeaderContent(
+                modifier =
+                    Modifier.onPlaced { coordinates ->
+                        val (leftFromRoot, topFromRoot) = coordinates.positionInRoot().round()
+                        qqsPositionOnRoot.set(
+                            leftFromRoot,
+                            topFromRoot,
+                            leftFromRoot + coordinates.size.width,
+                            topFromRoot + coordinates.size.height,
+                        )
+                        viewModel.qqsHeight = coordinates.size.height
+                    }
+            )
+            Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+
     @Composable
     private fun ContentScope.QuickQuickSettingsElement(modifier: Modifier = Modifier) {
+        if (SmartisanQs.isEnabled(LocalContext.current)) {
+            SmartisanQuickQuickSettingsElement(modifier)
+            return
+        }
         val qqsPadding = viewModel.qqsHeaderHeight
         val bottomPadding = viewModel.qqsBottomPadding
         DisposableEffect(Unit) {
@@ -794,7 +828,7 @@ constructor(
                         }
                     }
 
-                if (viewModel.isQsEnabled) {
+                if (viewModel.isQsEnabled && !SmartisanQs.isEnabled(LocalContext.current)) {
                     Box(
                         modifier =
                             Modifier.collapseExpandSemanticAction(
@@ -817,8 +851,67 @@ constructor(
         }
     }
 
+    /** Smartisan OS toggles page; replaces tiles, brightness and footer actions. */
+    @Composable
+    private fun ContentScope.SmartisanQuickSettingsElement(modifier: Modifier = Modifier) {
+        // The panel colour comes from the shade scrim (ShadeColors), as on the notifications page.
+        Box(modifier = modifier.fillMaxSize()) {
+            if (viewModel.isQsEnabled) {
+                Column(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .onPlaced { coordinates ->
+                                val positionOnScreen = coordinates.positionOnScreen()
+                                viewModel.applyNewQsScrollerBounds(
+                                    left = positionOnScreen.x,
+                                    top = positionOnScreen.y,
+                                    right = positionOnScreen.x + coordinates.size.width,
+                                    bottom = positionOnScreen.y + coordinates.size.height,
+                                )
+                            }
+                            .onSizeChanged { viewModel.qsScrollHeight = it.height }
+                            .sysuiResTag(ResIdTags.quickSettingsPanel)
+                ) {
+                    SmartisanShadeHeaderContent()
+                    val isListening: () -> Boolean =
+                        remember(viewModel) {
+                                derivedStateOf {
+                                    viewModel.isQsVisibleAndAnyShadeExpanded &&
+                                        viewModel.expansionState.progress >
+                                            QSFragmentComposeViewModel.QS_LISTENING_THRESHOLD &&
+                                        !viewModel.isEditing
+                                }
+                            }
+                            .let { state -> { state.value } }
+                    SmartisanQsPanel(
+                        tiles = viewModel.containerViewModel.tileGridViewModel.tileViewModels,
+                        listening = isListening,
+                        brightness =
+                            viewModel.containerViewModel.brightnessSliderViewModel.takeIf {
+                                viewModel.isBrightnessSliderVisible
+                            },
+                    )
+                }
+                val settingsAction by
+                    viewModel.footerActionsViewModel.settings.collectAsStateWithLifecycle(
+                        initialValue = null
+                    )
+                SmartisanSettingsButton(
+                    onClick = { expandable -> settingsAction?.onClick?.invoke(expandable) },
+                    modifier =
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = SmartisanQs.SettingsButtonBottomMargin),
+                )
+            }
+        }
+    }
+
     @Composable
     private fun ContentScope.QuickSettingsElement(modifier: Modifier = Modifier) {
+        if (SmartisanQs.isEnabled(LocalContext.current)) {
+            SmartisanQuickSettingsElement(modifier)
+            return
+        }
         val qqsPadding = viewModel.qqsHeaderHeight
         val qsExtraPadding = dimensionResource(R.dimen.qs_panel_padding_top)
         Column(

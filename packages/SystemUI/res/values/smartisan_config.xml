@@ -9,4 +9,10 @@
 
     <!-- Draw mobile signal, network type, roaming and Wi-Fi icons with Smartisan artwork. -->
     <bool name="config_smartisanSignalIcons">true</bool>
+
+    <!-- Replace the quick settings panel with the Smartisan OS toggles page. -->
+    <bool name="config_smartisanQuickSettings">true</bool>
+
+    <!-- Smartisan OS shade: translucent light panel, no blur, transparent notification scrim. -->
+    <bool name="config_smartisanShade">true</bool>
 </resources>

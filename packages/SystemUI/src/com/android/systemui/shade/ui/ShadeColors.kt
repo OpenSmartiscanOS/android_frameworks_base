@@ -31,6 +31,10 @@ object ShadeColors {
      */
     @JvmStatic
     fun shadePanel(context: Context, blurSupported: Boolean, withScrim: Boolean): Int {
+        if (context.resources.getBoolean(R.bool.config_smartisanShade)) {
+            // A11 SmartisanSystemUI close_drag_panel_bg_color.
+            return context.getColor(R.color.smartisan_shade_panel)
+        }
         return if (blurSupported) {
             if (withScrim) {
                 ColorUtils.compositeColors(
@@ -47,6 +51,10 @@ object ShadeColors {
 
     @JvmStatic
     fun notificationScrim(context: Context, blurSupported: Boolean): Int {
+        if (context.resources.getBoolean(R.bool.config_smartisanShade)) {
+            // Smartisan notifications sit directly on the panel.
+            return android.graphics.Color.TRANSPARENT
+        }
         return if (blurSupported) {
             notificationScrimStandard(context)
         } else {
