@@ -129,6 +129,14 @@ object SmartisanQs {
                 tv.setHintTextColor(darkenForWhiteCard(hint))
             }
         }
+        // The expand chevron: Smartisan has no dark pill, only a quiet grey arrow.
+        if (root.id == com.android.internal.R.id.expand_button_pill) {
+            root.background = null
+        }
+        if (root is android.widget.ImageView &&
+                root.id == com.android.internal.R.id.expand_button_icon) {
+            root.imageTintList = android.content.res.ColorStateList.valueOf(0x66000000)
+        }
         if (root is android.view.ViewGroup) {
             for (i in 0 until root.childCount) fixColors(root.getChildAt(i))
         }

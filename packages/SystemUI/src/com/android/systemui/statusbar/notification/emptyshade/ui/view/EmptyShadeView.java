@@ -101,6 +101,9 @@ public class EmptyShadeView extends StackScrollerDecorView implements Launchable
 
     /** Update view colors. */
     public void setTextColors(@ColorInt int onSurface, @ColorInt int onSurfaceVariant) {
+        if (getResources().getBoolean(R.bool.config_smartisanShade)) {
+            onSurfaceVariant = 0x26000000;
+        }
         mEmptyText.setTextColor(onSurfaceVariant);
         mEmptyFooterText.setTextColor(onSurface);
         mEmptyFooterText.setCompoundDrawableTintList(ColorStateList.valueOf(onSurface));
@@ -168,6 +171,27 @@ public class EmptyShadeView extends StackScrollerDecorView implements Launchable
         mEmptyText = (TextView) findContentView();
         mEmptyFooterText = (TextView) findSecondaryView();
         mEmptyFooterText.setCompoundDrawableTintList(mEmptyFooterText.getTextColors());
+        if (getResources().getBoolean(R.bool.config_smartisanShade)) {
+            applySmartisanStyle();
+        }
+    }
+
+    /**
+     * Smartisan OS empty list (A11 SmartisanEmptyShadeView): a 72dp mailbox logo above a bold,
+     * very light grey 17.5sp caption.
+     */
+    private void applySmartisanStyle() {
+        mEmptyText.setTextColor(0x26000000);
+        mEmptyText.setTypeface(mEmptyText.getTypeface(), android.graphics.Typeface.BOLD);
+        mEmptyText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17.5f);
+        if (mEmptyText.getParent() instanceof android.widget.LinearLayout) {
+            android.widget.LinearLayout column = (android.widget.LinearLayout) mEmptyText.getParent();
+            android.widget.ImageView logo = new android.widget.ImageView(getContext());
+            logo.setImageResource(R.drawable.smartisan_notification_empty);
+            logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            int size = (int) (72 * getResources().getDisplayMetrics().density);
+            column.addView(logo, 0, new android.widget.LinearLayout.LayoutParams(size, size));
+        }
     }
 
     @Override
