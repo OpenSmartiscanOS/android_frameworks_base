@@ -98,6 +98,17 @@ object SmartisanQs {
     fun isEnabled(context: Context): Boolean =
         context.resources.getBoolean(R.bool.config_smartisanQuickSettings)
 
+    /** [context] with night mode off when the Smartisan shade is on, else [context]. */
+    @JvmStatic
+    fun lightContext(context: Context): Context {
+        if (!context.resources.getBoolean(R.bool.config_smartisanShade)) return context
+        val config = android.content.res.Configuration(context.resources.configuration)
+        config.uiMode =
+            (config.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                android.content.res.Configuration.UI_MODE_NIGHT_NO
+        return context.createConfigurationContext(config)
+    }
+
     /** A11 `close_drag_panel_bg_color`, the panel behind both shade pages. */
     val PanelBackground = Color(0xCCFAFAFA)
 

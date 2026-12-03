@@ -43,6 +43,7 @@ import com.android.internal.widget.ImageMessageConsumer
 import com.android.server.notification.Flags
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.NotifInflation
+import com.android.systemui.qs.smartisan.SmartisanQs
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.InflationTask
 import com.android.systemui.statusbar.NotificationLockscreenUserManager.REDACTION_TYPE_OTP
@@ -409,8 +410,15 @@ constructor(
             val sbn: StatusBarNotification = entry.sbn
             // Ensure the ApplicationInfo is updated before a builder is recovered.
             updateApplicationInfo(sbn)
-            val recoveredBuilder = Notification.Builder.recoverBuilder(context, sbn.notification)
-            var packageContext: Context = sbn.getPackageContext(context)
+            // Smartisan OS has no dark shade: build and inflate notification content as in light
+            // mode so the templates use dark text on the white cards.
+            // (createPackageContext drops configuration overrides, so wrap its result.)
+            val recoveredBuilder =
+                Notification.Builder.recoverBuilder(
+                    SmartisanQs.lightContext(context),
+                    sbn.notification,
+                )
+            var packageContext: Context = SmartisanQs.lightContext(sbn.getPackageContext(context))
             if (recoveredBuilder.usesTemplate()) {
                 // For all of our templates, we want it to be RTL
                 packageContext = RtlEnabledContext(packageContext)

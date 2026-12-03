@@ -151,7 +151,11 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     }
 
     protected void updateColors() {
-        if (notificationRowTransparency()) {
+        if (mContext.getResources().getBoolean(R.bool.config_smartisanShade)) {
+            // Smartisan OS: opaque white cards (A11 notification_material_bg).
+            mNormalColor = mContext.getColor(R.color.smartisan_notification_card);
+            mOpaqueColor = mNormalColor;
+        } else if (notificationRowTransparency()) {
             mNormalColor = SurfaceEffectColors.surfaceEffect1(getContext());
             mOpaqueColor = mContext.getColor(
                     com.android.internal.R.color.materialColorSurfaceContainer);
