@@ -84,7 +84,11 @@ fun BatteryWithPercent(
             )
         }
 
-        if (showPercent) {
+        // The Smartisan battery already shows the level inside the icon.
+        val smartisanIcon =
+            viewModel.batteryIconStyle == BatteryRepository.ICON_STYLE_DEFAULT &&
+                SmartisanBattery.isEnabled(LocalContext.current)
+        if (showPercent && !smartisanIcon) {
             viewModel.batteryPercent?.let {
                 BasicText(
                     text = it,

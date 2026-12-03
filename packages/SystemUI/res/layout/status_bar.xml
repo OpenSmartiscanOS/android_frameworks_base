@@ -97,7 +97,7 @@
                         android:layout_height="wrap_content"
                         android:minHeight="@dimen/status_bar_system_icons_height"
                         android:layout_gravity="center_vertical"
-                        android:textAppearance="@style/TextAppearance.StatusBar.Default"
+                        android:textAppearance="@style/TextAppearance.StatusBar.Clock.Smartisan"
                         android:singleLine="true"
                         android:paddingStart="@dimen/status_bar_left_clock_starting_padding"
                         android:paddingEnd="@dimen/status_bar_left_clock_end_padding"
@@ -211,7 +211,7 @@
         >
         <com.android.systemui.statusbar.policy.Clock
             android:id="@+id/clock_center"
-            android:textAppearance="@style/TextAppearance.StatusBar.Default"
+            android:textAppearance="@style/TextAppearance.StatusBar.Clock.Smartisan"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/status_bar_system_icons_height"
             android:singleLine="true"

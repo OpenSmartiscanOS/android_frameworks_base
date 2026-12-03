@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OpenSmartiscanOS: switches for Smartisan OS styling on top of A16 SystemUI.
+  Each switch can be turned off with a runtime resource overlay to fall back to stock Lineage UI.
+-->
+<resources>
+    <!-- Draw the status bar battery with Smartisan artwork when the battery style is the default. -->
+    <bool name="config_smartisanBatteryIcon">true</bool>
+</resources>

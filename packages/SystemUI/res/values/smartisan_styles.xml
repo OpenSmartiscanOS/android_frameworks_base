@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OpenSmartiscanOS: Smartisan OS text styles layered on A16 SystemUI. -->
+<resources>
+    <!-- A11 SmartisanSystemUI TextAppearance.StatusBar.Clock: 14sp, bold, white. -->
+    <style name="TextAppearance.StatusBar.Clock.Smartisan" parent="@style/TextAppearance.StatusBar.Default">
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onLayoutRectChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -175,6 +176,19 @@ fun UnifiedBattery(
     isDarkProvider: () -> IsAreaDark,
     modifier: Modifier,
 ) {
+    if (
+        viewModel.batteryIconStyle == BatteryRepository.ICON_STYLE_DEFAULT &&
+            SmartisanBattery.isEnabled(LocalContext.current)
+    ) {
+        SmartisanBatteryIcon(
+            viewModel = viewModel,
+            isDarkProvider = isDarkProvider,
+            modifier = modifier.sysuiResTag(BatteryViewModel.TEST_TAG),
+            contentDescription = viewModel.contentDescription.load() ?: "",
+        )
+        return
+    }
+
     var bounds by remember { mutableStateOf(Rect()) }
 
     val colorProvider = {

@@ -79,6 +79,14 @@ sealed class BatteryViewModel(
             source = interactor.isCharging,
         )
 
+    /** Battery saver state, used by the Smartisan battery artwork. */
+    val isPowerSave: Boolean by
+        hydrator.hydratedStateOf(
+            traceName = "isPowerSave",
+            initialValue = false,
+            source = interactor.powerSave,
+        )
+
     val isBatteryPercentSettingEnabled: Boolean by
         hydrator.hydratedStateOf(
             traceName = "isBatteryPercentSettingEnabled",
