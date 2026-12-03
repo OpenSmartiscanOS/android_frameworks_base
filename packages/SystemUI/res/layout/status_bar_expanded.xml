@@ -109,6 +109,15 @@
         />
     </com.android.systemui.shade.NotificationsQuickSettingsContainer>
 
+    <!-- OpenSmartiscanOS: notifications/toggles tabs and clear-all, shown by ShadeHeaderController
+         when config_smartisanShade is set. -->
+    <com.android.systemui.qs.smartisan.SmartisanShadeBottomBar
+        android:id="@+id/smartisan_shade_bottom_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:visibility="gone" />
+
     <include layout="@layout/dock_info_bottom_area_overlay" />
 
     <include

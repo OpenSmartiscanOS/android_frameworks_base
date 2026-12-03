@@ -100,6 +100,7 @@ import java.io.PrintWriter
 import javax.inject.Inject
 import javax.inject.Named
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.android.systemui.qs.smartisan.SmartisanShadeBottomBar
 
 /**
  * Controller for QS header.
@@ -241,6 +242,7 @@ constructor(
         set(value) {
             if (qsVisible && field != value) {
                 header.alpha = ShadeInterpolation.getContentAlpha(value)
+                smartisanBottomBar?.alpha = header.alpha
                 field = value
                 updateIgnoredSlots()
             }
@@ -251,6 +253,7 @@ constructor(
         set(value) {
             if (visible && field != value) {
                 field = value
+                smartisanBottomBar?.setQsExpansion(value)
                 iconContainer.setQsExpansionTransitioning(value > 0f && value < 1.0f)
                 updatePosition()
                 updateIgnoredSlots()
@@ -540,6 +543,15 @@ constructor(
     private val smartisanShade: Boolean
         get() = resources.getBoolean(R.bool.config_smartisanShade)
 
+    /** Smartisan tabs + clear-all bar; follows the header's visibility and alpha. */
+    private val smartisanBottomBar: SmartisanShadeBottomBar?
+        get() =
+            if (smartisanShade) {
+                header.rootView.findViewById(R.id.smartisan_shade_bottom_bar)
+            } else {
+                null
+            }
+
     private fun loadConstraints() {
         if (smartisanShade) {
             // Smartisan OS: one static layout for QQS and QS, icons inside the status bar strip.
@@ -675,6 +687,8 @@ constructor(
             } else {
                 View.INVISIBLE
             }
+        smartisanBottomBar?.visibility =
+            if (visibility == View.VISIBLE) View.VISIBLE else View.GONE
         if (header.visibility != visibility) {
             header.visibility = visibility
             visible = visibility == View.VISIBLE

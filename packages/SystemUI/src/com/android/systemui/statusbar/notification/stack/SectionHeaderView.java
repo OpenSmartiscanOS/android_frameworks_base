@@ -53,6 +53,16 @@ public class SectionHeaderView extends StackScrollerDecorView {
     }
 
     @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        if (getResources().getBoolean(com.android.systemui.res.R.bool.config_smartisanShade)) {
+            // OpenSmartiscanOS: Smartisan OS shows one notification list without section headers.
+            setMeasuredDimension(getMeasuredWidth(), 0);
+            setAlpha(0f);
+        }
+    }
+
+    @Override
     protected void onFinishInflate() {
         mContents = requireViewById(R.id.content);
         bindContents();

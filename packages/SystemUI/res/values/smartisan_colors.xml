@@ -3,5 +3,7 @@
      Smartisan OS (SmartisanSystemUI ships no night variants for these). -->
 <resources>
     <!-- close_drag_panel_bg_color -->
-    <color name="smartisan_shade_panel">#ccfafafa</color>
+    <!-- A11 close_drag_panel_bg_color is #ccfafafa (80%). ScrimState applies the colour alpha
+         twice (as view alpha and in the tint), so sqrt(0.8) = 0.894 (#e4) gives 80% on screen. -->
+    <color name="smartisan_shade_panel">#e4fafafa</color>
 </resources>

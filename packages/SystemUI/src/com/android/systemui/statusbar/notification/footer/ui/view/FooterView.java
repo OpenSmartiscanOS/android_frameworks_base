@@ -279,6 +279,16 @@ public class FooterView extends StackScrollerDecorView {
     }
 
     @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        if (getResources().getBoolean(com.android.systemui.res.R.bool.config_smartisanShade)) {
+            // OpenSmartiscanOS: Smartisan OS has no footer row; clear-all is the round button in the shade bottom bar.
+            setMeasuredDimension(getMeasuredWidth(), 0);
+            setAlpha(0f);
+        }
+    }
+
+    @Override
     protected void onFinishInflate() {
         ColorUpdateLogger colorUpdateLogger = ColorUpdateLogger.getInstance();
         if (colorUpdateLogger != null) {

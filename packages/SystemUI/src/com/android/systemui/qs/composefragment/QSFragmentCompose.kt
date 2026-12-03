@@ -186,6 +186,8 @@ import com.android.systemui.qs.smartisan.SmartisanQs
 import com.android.systemui.qs.smartisan.SmartisanQsPanel
 import com.android.systemui.qs.smartisan.SmartisanSettingsButton
 import com.android.systemui.qs.smartisan.SmartisanShadeHeaderContent
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 
 @SuppressLint("ValidFragment")
 class QSFragmentCompose
@@ -900,6 +902,7 @@ constructor(
                     onClick = { expandable -> settingsAction?.onClick?.invoke(expandable) },
                     modifier =
                         Modifier.align(Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.navigationBars)
                             .padding(bottom = SmartisanQs.SettingsButtonBottomMargin),
                 )
             }

@@ -115,8 +115,11 @@ object SmartisanQs {
     val TileRowHeight: Dp = (302 / 2.75f).dp
     val BrightnessTopMargin: Dp = (34 / 2.75f).dp
     val BrightnessHeight: Dp = (120 / 2.75f).dp
-    /** Settings button centre sits 2236 px down a 2670 px screen. */
-    val SettingsButtonBottomMargin: Dp = (352 / 2.75f).dp
+    /**
+     * Above the navigation bar, same centre as the clear-all button: A11 83 dp margin plus half of
+     * the 65 dp image, minus half of this 60 dp button.
+     */
+    val SettingsButtonBottomMargin: Dp = 85.5.dp
     const val COLUMNS = 4
 
     /** A11 `integer/brightness_seekbar_section_count`. */
