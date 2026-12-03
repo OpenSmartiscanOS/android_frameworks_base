@@ -36,6 +36,7 @@ import com.android.systemui.statusbar.pipeline.mobile.ui.binder.MobileIconBinder
 import com.android.systemui.statusbar.pipeline.mobile.ui.binder.MobileIconBinderKairos
 import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.LocationBasedMobileViewModel
 import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.LocationBasedMobileViewModelKairos
+import com.android.systemui.statusbar.pipeline.shared.ui.SmartisanStatusIcons
 import com.android.systemui.statusbar.pipeline.shared.ui.view.ModernStatusBarView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -82,8 +83,20 @@ class ModernStatusBarMobileView(context: Context, attrs: AttributeSet?) :
         requireViewById<ImageView>(R.id.mobile_signal).apply {
             layoutParams.height =
                 context.resources.getDimensionPixelSize(
-                    R.dimen.status_bar_mobile_signal_size_updated
+                    if (SmartisanStatusIcons.isEnabled(context)) {
+                        R.dimen.smartisan_status_bar_icon_height
+                    } else {
+                        R.dimen.status_bar_mobile_signal_size_updated
+                    }
                 )
+        }
+        if (SmartisanStatusIcons.isEnabled(context)) {
+            requireViewById<ImageView>(R.id.mobile_roaming_updated).apply {
+                layoutParams.height =
+                    context.resources.getDimensionPixelSize(
+                        R.dimen.smartisan_status_bar_roam_height
+                    )
+            }
         }
 
         // RAT indicator container

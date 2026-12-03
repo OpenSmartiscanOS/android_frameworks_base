@@ -34,7 +34,9 @@ import com.android.systemui.privacy.PrivacyItemController
 import com.android.systemui.privacy.PrivacyType
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.featurepods.av.domain.interactor.AvControlsChipInteractor
+import com.android.systemui.statusbar.pipeline.battery.data.repository.BatteryRepository
 import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryInteractor
+import com.android.systemui.statusbar.pipeline.battery.ui.composable.SmartisanBattery
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.util.time.SystemClock
 import javax.inject.Inject
@@ -85,6 +87,13 @@ constructor(
     }
 
     fun notifyPluggedIn(@IntRange(from = 0, to = 100) batteryLevel: Int) {
+        // Smartisan OS signals charging inside the battery icon itself, without a plug-in chip.
+        if (
+            batteryInteractor.batteryIconStyle.value == BatteryRepository.ICON_STYLE_DEFAULT &&
+                SmartisanBattery.isEnabled(context)
+        ) {
+            return
+        }
         scheduler.onStatusEvent(
             BatteryEvent(
                 batteryLevel,

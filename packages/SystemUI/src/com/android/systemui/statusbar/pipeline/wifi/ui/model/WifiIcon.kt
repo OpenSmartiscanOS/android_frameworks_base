@@ -29,6 +29,7 @@ import com.android.systemui.log.table.Diffable
 import com.android.systemui.log.table.TableRowLogger
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.connectivity.WifiIcons
+import com.android.systemui.statusbar.pipeline.shared.ui.SmartisanStatusIcons
 import com.android.systemui.statusbar.pipeline.wifi.shared.model.WifiNetworkModel
 
 /** Represents the various states of the wifi icon. */
@@ -84,7 +85,12 @@ sealed interface WifiIcon : Diffable<WifiIcon> {
                 is WifiNetworkModel.CarrierMerged -> Hidden
                 is WifiNetworkModel.Inactive ->
                     Visible(
-                        res = WifiIcons.WIFI_NO_NETWORK,
+                        res =
+                            if (SmartisanStatusIcons.isEnabled(context)) {
+                                SmartisanStatusIcons.WIFI_INACTIVE
+                            } else {
+                                WifiIcons.WIFI_NO_NETWORK
+                            },
                         ContentDescription.Loaded(
                             "${context.getString(WIFI_NO_CONNECTION)},${context.getString(
                                 NO_INTERNET
@@ -131,6 +137,15 @@ sealed interface WifiIcon : Diffable<WifiIcon> {
 
         private fun WifiNetworkModel.Active.toBasicIcon(context: Context): Visible {
             val levelDesc = context.getString(WIFI_CONNECTION_STRENGTH[this.level])
+            if (SmartisanStatusIcons.isEnabled(context)) {
+                return Visible(
+                    SmartisanStatusIcons.wifi(this.level, this.isValidated),
+                    ContentDescription.Loaded(
+                        if (this.isValidated) levelDesc
+                        else "$levelDesc,${context.getString(NO_INTERNET)}"
+                    ),
+                )
+            }
             return if (this.isValidated) {
                 Visible(
                     WifiIcons.WIFI_FULL_ICONS[this.level],

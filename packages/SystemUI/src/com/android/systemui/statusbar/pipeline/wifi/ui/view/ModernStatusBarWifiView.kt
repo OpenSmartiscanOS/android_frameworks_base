@@ -29,6 +29,7 @@ import com.android.systemui.res.R
 import com.android.systemui.statusbar.StatusBarIconView
 import com.android.systemui.statusbar.core.NewStatusBarIcons
 import com.android.systemui.statusbar.pipeline.shared.ui.view.ModernStatusBarView
+import com.android.systemui.statusbar.pipeline.shared.ui.SmartisanStatusIcons
 import com.android.systemui.statusbar.pipeline.wifi.ui.binder.WifiViewBinder
 import com.android.systemui.statusbar.pipeline.wifi.ui.viewmodel.LocationBasedWifiViewModel
 
@@ -85,7 +86,13 @@ class ModernStatusBarWifiView(context: Context, attrs: AttributeSet?) :
             val lp = iconView.layoutParams
             lp.width = ViewGroup.LayoutParams.WRAP_CONTENT
             lp.height =
-                resources.getDimensionPixelSize(R.dimen.status_bar_wifi_signal_height_updated)
+                resources.getDimensionPixelSize(
+                    if (SmartisanStatusIcons.isEnabled(context)) {
+                        R.dimen.smartisan_status_bar_icon_height
+                    } else {
+                        R.dimen.status_bar_wifi_signal_height_updated
+                    }
+                )
 
             // New status bar icons have a single 3sp spacing defined
             (requireViewById<AlphaOptimizedLinearLayout>(R.id.wifi_group).layoutParams

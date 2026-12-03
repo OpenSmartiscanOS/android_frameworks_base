@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OpenSmartiscanOS: sizes for Smartisan OS artwork in the A16 status bar. -->
+<resources>
+    <!--
+      A11 status bar icons are 45 px tall at xxhdpi with a 36 px tall glyph. Scaling the canvas to
+      16.25sp makes the glyph 13sp, the same height as the battery pill
+      (BatteryViewModel.getStatusBarBatteryHeight).
+    -->
+    <dimen name="smartisan_status_bar_icon_height">16.25sp</dimen>
+    <!-- A11 roaming "R" is 18 px of the 45 px canvas. -->
+    <dimen name="smartisan_status_bar_roam_height">6.5sp</dimen>
+</resources>

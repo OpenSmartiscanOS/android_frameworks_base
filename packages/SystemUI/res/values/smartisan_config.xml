@@ -6,4 +6,7 @@
 <resources>
     <!-- Draw the status bar battery with Smartisan artwork when the battery style is the default. -->
     <bool name="config_smartisanBatteryIcon">true</bool>
+
+    <!-- Draw mobile signal, network type, roaming and Wi-Fi icons with Smartisan artwork. -->
+    <bool name="config_smartisanSignalIcons">true</bool>
 </resources>

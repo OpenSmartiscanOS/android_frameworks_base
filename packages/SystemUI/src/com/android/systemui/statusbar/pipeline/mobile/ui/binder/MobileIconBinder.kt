@@ -42,6 +42,7 @@ import com.android.systemui.statusbar.core.NewStatusBarIcons
 import com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel
 import com.android.systemui.statusbar.pipeline.mobile.ui.MobileViewLogger
 import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.LocationBasedMobileViewModel
+import com.android.systemui.statusbar.pipeline.shared.ui.SmartisanStatusIcons
 import com.android.systemui.statusbar.pipeline.shared.ui.binder.ModernStatusBarViewBinding
 import com.android.systemui.statusbar.pipeline.shared.ui.binder.ModernStatusBarViewVisibilityHelper
 import com.android.systemui.statusbar.pipeline.shared.ui.binder.StatusBarViewBinderConstants.ALPHA_ACTIVE
@@ -74,6 +75,23 @@ object MobileIconBinder {
         val roamingSpace = view.requireViewById<Space>(R.id.mobile_roaming_space)
         val endSideRoamingView = view.requireViewById<ImageView>(R.id.mobile_roaming_updated)
         val dotView = view.requireViewById<StatusBarIconView>(R.id.status_bar_dot)
+
+        // Smartisan OS artwork: bars and network type glyph are one layered drawable, the grey
+        // roaming "R" keeps its own color.
+        val smartisanIcons = SmartisanStatusIcons.isEnabled(view.context)
+        var smartisanShowingCellular = false
+        var smartisanBars = 0
+        var smartisanTypeGlyph: Int? = null
+        fun applySmartisanCellular() {
+            if (!smartisanShowingCellular) return
+            iconView.setImageDrawable(
+                SmartisanStatusIcons.cellular(view.context, smartisanBars, smartisanTypeGlyph)
+            )
+        }
+        if (smartisanIcons) {
+            roamingView.setImageResource(SmartisanStatusIcons.ROAMING)
+            endSideRoamingView.setImageResource(SmartisanStatusIcons.ROAMING)
+        }
 
         view.isVisible = viewModel.isVisible.value
         iconView.isVisible = true
@@ -149,7 +167,15 @@ object MobileIconBinder {
                                 Pair(shouldRequestLayout, newIcon)
                             }
                             .collect { (shouldRequestLayout, newIcon) ->
-                                if (newIcon is SignalIconModel.Cellular) {
+                                if (newIcon is SignalIconModel.Cellular && smartisanIcons) {
+                                    smartisanShowingCellular = true
+                                    smartisanBars =
+                                        SmartisanStatusIcons.signalBars(
+                                            newIcon.level,
+                                            newIcon.numberOfLevels,
+                                        )
+                                    applySmartisanCellular()
+                                } else if (newIcon is SignalIconModel.Cellular) {
                                     val packedSignalDrawableState = newIcon.toSignalDrawableState()
                                     viewModel.verboseLogger?.logBinderReceivedSignalCellularIcon(
                                         parentView = view,
@@ -171,6 +197,7 @@ object MobileIconBinder {
                                         subId = viewModel.subscriptionId,
                                         icon = newIcon,
                                     )
+                                    smartisanShowingCellular = false
                                     IconViewBinder.bind(newIcon.icon, iconView)
                                 }
 
@@ -194,10 +221,22 @@ object MobileIconBinder {
                                 viewModel.subscriptionId,
                                 dataTypeId,
                             )
+                            val smartisanGlyph =
+                                if (smartisanIcons) {
+                                    dataTypeId?.resId?.let {
+                                        SmartisanStatusIcons.networkTypeGlyph(view.context, it)
+                                    }
+                                } else {
+                                    null
+                                }
+                            if (smartisanIcons) {
+                                smartisanTypeGlyph = smartisanGlyph
+                                applySmartisanCellular()
+                            }
                             dataTypeId?.let { IconViewBinder.bind(dataTypeId, networkTypeView) }
                             val prevVis = networkTypeContainer.visibility
                             networkTypeContainer.visibility =
-                                if (dataTypeId != null) VISIBLE else GONE
+                                if (dataTypeId != null && smartisanGlyph == null) VISIBLE else GONE
 
                             if (prevVis != networkTypeContainer.visibility) {
                                 view.requestLayout()
@@ -281,8 +320,10 @@ object MobileIconBinder {
                                 networkTypeView.imageTintList = tint
                             }
 
-                            roamingView.imageTintList = tint
-                            endSideRoamingView.imageTintList = tint
+                            if (!smartisanIcons) {
+                                roamingView.imageTintList = tint
+                                endSideRoamingView.imageTintList = tint
+                            }
                             activityIn.imageTintList = tint
                             activityOut.imageTintList = tint
                             dotView.setDecorColor(colors.tint)
