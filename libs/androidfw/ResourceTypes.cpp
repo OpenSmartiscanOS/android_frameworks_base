@@ -71,6 +71,8 @@ namespace android {
 
 #define APP_PACKAGE_ID      0x7f
 #define LINEAGESDK_PACKAGE_ID    0x3f
+// Smartiscan design system resources (framework-smartiscan-res.apk, HOOKS.md)
+#define SMARTISCAN_PACKAGE_ID    0x3e
 #define SYS_PACKAGE_ID      0x01
 
 static const bool kDebugStringPoolNoisy = false;
@@ -7257,6 +7259,7 @@ DynamicRefTable::DynamicRefTable(uint8_t packageId, bool appAsLib)
     mLookupTable[APP_PACKAGE_ID] = APP_PACKAGE_ID;
     mLookupTable[SYS_PACKAGE_ID] = SYS_PACKAGE_ID;
     mLookupTable[LINEAGESDK_PACKAGE_ID] = LINEAGESDK_PACKAGE_ID;
+    mLookupTable[SMARTISCAN_PACKAGE_ID] = SMARTISCAN_PACKAGE_ID;
 }
 
 status_t DynamicRefTable::load(const ResTable_lib_header* const header)

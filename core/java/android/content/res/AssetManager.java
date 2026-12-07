@@ -85,6 +85,9 @@ public final class AssetManager implements AutoCloseable {
     private static final String FRAMEWORK_APK_PATH_DEVICE = "/system/framework/framework-res.apk";
     private static final String FRAMEWORK_APK_PATH_RAVENWOOD = "ravenwood-data/framework-res.apk";
     private static final String LINEAGE_APK_PATH = "/system/framework/org.lineageos.platform-res.apk";
+    // Smartiscan: design system resources, package org.smartiscan.framework, id 0x3e (HOOKS.md).
+    private static final String SMARTISCAN_APK_PATH =
+            "/system_ext/app/framework-smartiscan-res/framework-smartiscan-res.apk";
 
     private static final Object sSync = new Object();
 
@@ -293,6 +296,16 @@ public final class AssetManager implements AutoCloseable {
                 apkAssets.add(ApkAssets.loadOverlayFromPath(idmapPath, ApkAssets.PROPERTY_SYSTEM));
             }
             apkAssets.add(ApkAssets.loadFromPath(LINEAGE_APK_PATH, ApkAssets.PROPERTY_SYSTEM));
+            // Smartiscan: optional. Absent or unreadable -> stock behaviour (removing the apk is
+            // the off switch and the rollback).
+            if (new java.io.File(SMARTISCAN_APK_PATH).exists()) {
+                try {
+                    apkAssets.add(ApkAssets.loadFromPath(SMARTISCAN_APK_PATH,
+                            ApkAssets.PROPERTY_SYSTEM));
+                } catch (IOException e) {
+                    Log.e(TAG, "Smartiscan resources not loaded: " + e);
+                }
+            }
 
             sSystemApkAssetsSet = new ArraySet<>(apkAssets);
             sSystemApkAssets = apkAssets.toArray(new ApkAssets[0]);

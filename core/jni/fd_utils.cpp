@@ -45,6 +45,8 @@ static const char* kPathAllowlist[] = {
         "/sys/kernel/tracing/trace_marker",
         "/system/framework/framework-res.apk",
         "/system/framework/org.lineageos.platform-res.apk",
+        // Smartiscan design system resources (HOOKS.md)
+        "/system_ext/app/framework-smartiscan-res/framework-smartiscan-res.apk",
         "/dev/urandom",
         "/dev/ion",
         "/dev/dri/renderD129", // Fixes b/31172436
