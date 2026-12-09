@@ -73,8 +73,11 @@ public class ToastFactory implements Dumpable {
                     mPlugin.createToast(text, packageName, userId), packageName, userId,
                     orientation);
         }
+        ToastPlugin.Toast smartiscanToast =
+                org.smartiscan.systemui.adapter.SystemToastAdapter.create(
+                        displayContext, text, userId);
         return new SystemUIToast(layoutInflater, applicationContext, displayContext, text,
-                packageName, userId, orientation);
+                smartiscanToast, packageName, userId, orientation);
     }
 
     private boolean isPluginAvailable() {

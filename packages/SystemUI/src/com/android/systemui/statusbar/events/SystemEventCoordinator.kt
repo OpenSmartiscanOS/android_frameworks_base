@@ -85,6 +85,7 @@ constructor(
     }
 
     fun notifyPluggedIn(@IntRange(from = 0, to = 100) batteryLevel: Int) {
+        if (org.smartiscan.systemui.adapter.StyleCache.handlesPlugAnimation) return
         scheduler.onStatusEvent(
             BatteryEvent(
                 batteryLevel,

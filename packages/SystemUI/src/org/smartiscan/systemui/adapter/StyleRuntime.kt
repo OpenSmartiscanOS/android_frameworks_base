@@ -1,0 +1,177 @@
+package org.smartiscan.systemui.adapter
+
+import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.content.ContentResolver
+import android.content.res.Configuration
+import android.database.ContentObserver
+import android.graphics.drawable.Drawable
+import android.provider.Settings
+import com.android.systemui.CoreStartable
+import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.settings.UserTracker
+import com.android.systemui.statusbar.policy.ConfigurationController
+import java.io.PrintWriter
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.smartiscan.sdk.theme.ThemeManager
+import org.smartiscan.ui.Design
+import org.smartiscan.ui.Fonts
+import org.smartiscan.systemui.ToastStyle
+
+/** Immutable publication; UI consumes only memory, never ThemeManager or Settings. */
+data class StyleSnapshot(
+    val userId: Int = -1,
+    val enabled: Boolean = false,
+    val themeId: String? = null,
+    val generation: Long = -1,
+    val battery: Map<String, Drawable.ConstantState> = emptyMap(),
+    val toast: ToastStyle? = null,
+    val powerSaveColor: Int? = null,
+    val lightIconColor: Int? = null,
+    val darkIconColor: Int? = null,
+)
+
+data class BatteryStatus(val charging: Boolean, val full: Boolean, val plugged: Boolean)
+
+object StyleCache {
+    internal val batteryStatusMutable = MutableStateFlow<BatteryStatus?>(null)
+    val batteryStatus = batteryStatusMutable.asStateFlow()
+    internal val mutable = MutableStateFlow(StyleSnapshot())
+    val state = mutable.asStateFlow()
+
+    /** The A11 battery owns its charging animation once the complete theme is cached. */
+    val handlesPlugAnimation: Boolean
+        get() = state.value.let { it.enabled && it.battery.size == 204 &&
+            it.powerSaveColor != null && it.lightIconColor != null && it.darkIconColor != null }
+}
+
+/** Native startup/user/config callbacks. Provider/Binder/file work stays on the worker. */
+@SysUISingleton
+class StyleRuntime @Inject constructor(
+    private val context: Context,
+    private val userTracker: UserTracker,
+    @Main private val mainExecutor: Executor,
+) : CoreStartable, ConfigurationController.ConfigurationListener {
+    private val worker = Executors.newSingleThreadScheduledExecutor { job ->
+        Thread(job, "SmartiscanStyles").apply { isDaemon = true }
+    }
+    private val request = AtomicLong()
+    private var resolver: ContentResolver? = null // worker only
+    private var started = false
+    private val observer = object : ContentObserver(null) {
+        override fun onChange(selfChange: Boolean) { reload() }
+    }
+    private val userCallback = object : UserTracker.Callback {
+        override fun onUserChanged(newUser: Int, userContext: Context) { reload() }
+        override fun onUserChanging(newUser: Int, userContext: Context) {
+            request.incrementAndGet()
+            StyleCache.mutable.value = StyleSnapshot()
+        }
+    }
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { publishBattery(intent) }
+    }
+
+    private fun publishBattery(intent: Intent) {
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+        val value = BatteryStatus(status == BatteryManager.BATTERY_STATUS_CHARGING,
+            status == BatteryManager.BATTERY_STATUS_FULL,
+            intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
+        mainExecutor.execute { StyleCache.batteryStatusMutable.value = value }
+    }
+
+    private val themeCallback = ThemeManager.ThemeListener { reload() }
+
+    override fun start() {
+        if (started) return
+        started = true
+        userTracker.addCallback(userCallback, mainExecutor)
+        // Return without waiting for a Binder request or resource decode.
+        worker.execute {
+            // Protected system broadcast; raw status differs from A16's presentation isCharging.
+            context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                Context.RECEIVER_EXPORTED)?.let { publishBattery(it) }
+            ThemeManager.from(context).addListener(worker, themeCallback)
+            reload()
+        }
+    }
+
+    override fun onConfigChanged(newConfig: Configuration) {
+        if (started) reload()
+    }
+
+    private fun reload() {
+        val ticket = request.incrementAndGet()
+        worker.execute {
+            val userId = userTracker.userId
+            val userResolver = userTracker.userContext.contentResolver
+            if (resolver !== userResolver) {
+                resolver?.unregisterContentObserver(observer)
+                resolver = userResolver
+                userResolver.registerContentObserver(
+                    Settings.Secure.getUriFor("smartiscan_systemui"), false, observer)
+            }
+            val enabled = Settings.Secure.getInt(userResolver, "smartiscan_systemui", 0) == 1
+            val manager = ThemeManager.from(context)
+            val current = manager.current // first call deliberately runs on worker
+            var snapshot = StyleSnapshot(userId, enabled, current?.id, current?.generation ?: -1)
+            if (current != null) {
+                val art = mutableMapOf<String, Drawable.ConstantState>()
+                for (family in listOf("normal", "power_save")) {
+                    for (level in 1..100) {
+                        val key = "system.statusbar.battery.$family.level_$level"
+                        manager.getDrawable(key)?.constantState?.let { art[key] = it }
+                    }
+                }
+                for (suffix in listOf("full", "normal.background", "low.background",
+                        "power_save.background")) {
+                    val key = "system.statusbar.battery.$suffix"
+                    manager.getDrawable(key)?.constantState?.let { art[key] = it }
+                }
+                val bg = manager.getDrawable("system.toast.background")?.constantState
+                val textColor = manager.getColor("system.toast.text", 0)
+                val toast = if (bg != null && textColor != 0) {
+                    ToastStyle(bg, textColor, Fonts.typeface(context, Fonts.WEIGHT_BOLD),
+                        Design.textPx(context, 33.75f), Design.px(context, 45f),
+                        Design.px(context, 25f), Design.px(context, 150f))
+                } else null
+                snapshot = snapshot.copy(battery = art.toMap(), toast = toast,
+                    powerSaveColor = manager.getColor("system.statusbar.battery.power_save.color", 0)
+                        .takeIf { it != 0 },
+                    lightIconColor = manager.getColor("system.statusbar.icon.on_dark", 0).takeIf { it != 0 },
+                    darkIconColor = manager.getColor("system.statusbar.icon.on_light", 0).takeIf { it != 0 })
+                if (manager.current?.generation != current.generation) {
+                    reload()
+                    return@execute
+                }
+            }
+            val ready = snapshot
+            mainExecutor.execute {
+                if (ticket == request.get() && userId == userTracker.userId) {
+                    StyleCache.mutable.value = ready
+                }
+            }
+            if (current == null) {
+                worker.schedule({ if (ticket == request.get()) reload() }, 5, TimeUnit.SECONDS)
+            }
+        }
+    }
+
+    override fun dump(pw: PrintWriter, args: Array<out String>) {
+        pw.println("batteryStatus=" + StyleCache.batteryStatus.value)
+        val s = StyleCache.state.value
+        pw.println("user=" + s.userId + " enabled=" + s.enabled + " theme=" + s.themeId)
+        pw.println("generation=" + s.generation + " batteryKeys=" + s.battery.size +
+            " toastReady=" + (s.toast != null))
+    }
+}

@@ -1,0 +1,12 @@
+// Independent public-API presentation module. No SystemUI implementation dependencies.
+package { default_applicable_licenses: ["frameworks_base_packages_SystemUI_license"], }
+android_library {
+    name: "SmartiscanSystemUI-ui",
+    sdk_version: "current",
+    min_sdk_version: "36",
+    srcs: ["src/**/*.kt"],
+    manifest: "AndroidManifest.xml",
+    resource_dirs: [],
+    libs: ["org.smartiscan.ui.stubs", "org.smartiscan.sdk.stubs"],
+    optional_uses_libs: ["org.smartiscan.ui", "org.smartiscan.sdk"],
+}

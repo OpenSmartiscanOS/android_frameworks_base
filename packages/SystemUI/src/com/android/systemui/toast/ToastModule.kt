@@ -26,6 +26,13 @@ import dagger.multibindings.IntoSet
 
 @Module
 interface ToastModule {
+    @Binds @IntoMap
+    @ClassKey(org.smartiscan.systemui.adapter.StyleRuntime::class)
+    fun bindSmartiscanStyles(service: org.smartiscan.systemui.adapter.StyleRuntime): CoreStartable
+
+    @Binds @IntoSet
+    fun bindSmartiscanStyleConfig(service: org.smartiscan.systemui.adapter.StyleRuntime): ConfigurationListener
+
     /** Starts ToastUI. */
     @Binds
     @IntoMap
