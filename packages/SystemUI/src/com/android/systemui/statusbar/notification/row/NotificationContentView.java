@@ -1299,7 +1299,10 @@ public class NotificationContentView extends FrameLayout implements Notification
 
     private int getVisualTypeForHeight(float viewHeight) {
         boolean noExpandedChild = mExpandedChild == null;
-        if (!noExpandedChild && viewHeight == getViewHeight(VISIBLE_TYPE_EXPANDED)) {
+        if (!noExpandedChild && viewHeight == getViewHeight(VISIBLE_TYPE_EXPANDED)
+                // Smartiscan: a collapsed A11 card shows its contracted text when both are as high (P1.3)
+                && !(org.smartiscan.systemui.adapter.NotificationGeometry.active() && !mContainingNotification.isExpanded()
+                        && viewHeight == getViewHeight(VISIBLE_TYPE_CONTRACTED))) {
             return VISIBLE_TYPE_EXPANDED;
         }
         final boolean isSingleLinePresent =  mSingleLineView != null;

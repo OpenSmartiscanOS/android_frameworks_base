@@ -149,7 +149,7 @@ public class NotificationShelf extends ActivatableNotificationView {
     private void updateResources() {
         Resources res = getResources();
         mStatusBarHeight = SystemBarUtils.getStatusBarHeight(mContext);
-        mPaddingBetweenElements = res.getDimensionPixelSize(R.dimen.notification_divider_height);
+        mPaddingBetweenElements = org.smartiscan.systemui.adapter.NotificationGeometry.gap(res.getDimensionPixelSize(R.dimen.notification_divider_height));
         mMaxIconsOnLockscreen = res.getInteger(R.integer.max_notif_icons_on_lockscreen);
 
         ViewGroup.LayoutParams layoutParams = getLayoutParams();

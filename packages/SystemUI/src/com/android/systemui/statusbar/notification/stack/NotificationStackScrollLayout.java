@@ -987,25 +987,26 @@ public class NotificationStackScrollLayout
                         + " skinnyNotifsInLandscape=" + configSkinnyNotifsInLandscape
                         + " mSkinnyNotifsInLandscape=" + mSkinnyNotifsInLandscape;
         mLastInitViewElapsedRealtime = SystemClock.elapsedRealtime();
+        org.smartiscan.systemui.adapter.NotificationGeometry.observeLayout(this::reinitView); // Smartiscan (P1.3)
 
         mGapHeight = res.getDimensionPixelSize(R.dimen.notification_section_divider_height);
         mStackScrollAlgorithm.initView(context);
         mStateAnimator.initView(context);
         mAmbientState.reload(context);
-        mPaddingBetweenElements = Math.max(1,
-                res.getDimensionPixelSize(R.dimen.notification_divider_height));
+        mPaddingBetweenElements = Math.max(1, org.smartiscan.systemui.adapter.NotificationGeometry.gap(
+                res.getDimensionPixelSize(R.dimen.notification_divider_height)));
         mMinimumSpacingBetweenChildren = Math.max(1,
                 res.getDimensionPixelSize(R.dimen.notification_minimum_spacing_between_children));
         mMinTopOverScrollToEscape = res.getDimensionPixelSize(
                 R.dimen.min_top_overscroll_to_qs);
         mStatusBarHeight = SystemBarUtils.getStatusBarHeight(mContext);
         mBottomPadding = res.getDimensionPixelSize(R.dimen.notification_panel_padding_bottom);
-        mMinimumPaddings = res.getDimensionPixelSize(R.dimen.notification_side_paddings);
+        mMinimumPaddings = org.smartiscan.systemui.adapter.NotificationGeometry.sidePadding(res.getDimensionPixelSize(R.dimen.notification_side_paddings));
         mQsTilePadding = res.getDimensionPixelOffset(R.dimen.qs_tile_margin_horizontal);
         mSidePaddings = mMinimumPaddings;  // Updated in onMeasure by updateSidePadding()
         mMinInteractionHeight = res.getDimensionPixelSize(
                 R.dimen.notification_min_interaction_height);
-        mCornerRadius = res.getDimensionPixelSize(R.dimen.notification_corner_radius);
+        mCornerRadius = org.smartiscan.systemui.adapter.NotificationGeometry.radius(res.getDimensionPixelSize(R.dimen.notification_corner_radius));
         mHeadsUpInset = mStatusBarHeight + res.getDimensionPixelSize(
                 R.dimen.heads_up_status_bar_padding);
         mQsScrollBoundaryPosition = SystemBarUtils.getQuickQsOffsetHeight(mContext);
@@ -1044,7 +1045,7 @@ public class NotificationStackScrollLayout
     }
 
     void updateCornerRadius() {
-        int newRadius = getResources().getDimensionPixelSize(R.dimen.notification_corner_radius);
+        int newRadius = org.smartiscan.systemui.adapter.NotificationGeometry.radius(getResources().getDimensionPixelSize(R.dimen.notification_corner_radius));
         if (mCornerRadius != newRadius) {
             mCornerRadius = newRadius;
             invalidate();

@@ -827,24 +827,29 @@ constructor(
             logger: NotificationRowContentBinderLogger,
         ): NewRemoteViews {
             return TraceUtils.trace("NotificationContentInflater.createRemoteViews") {
+                // Smartiscan: A11 content for the standard styles, else null (P1.3 stage 5)
+                val smt = org.smartiscan.systemui.adapter.SmartiscanNotifications.create(
+                    entry.sbn, builder, systemUiContext, bindParams.isMinimized)
                 val contracted =
                     if (reInflateFlags and FLAG_CONTENT_VIEW_CONTRACTED != 0) {
                         logger.logAsyncTaskProgress(
                             row.loggingKey,
                             "creating contracted remote view",
                         )
-                        createContentView(builder, bindParams.isMinimized)
+                        smt?.contracted ?: createContentView(builder, bindParams.isMinimized)
                     } else null
                 val expanded =
                     if (reInflateFlags and FLAG_CONTENT_VIEW_EXPANDED != 0) {
                         logger.logAsyncTaskProgress(row.loggingKey, "creating expanded remote view")
-                        createExpandedView(builder, bindParams.isMinimized)
+                        if (smt != null) smt.expanded else createExpandedView(builder, bindParams.isMinimized)
                     } else null
                 val headsUp =
                     if (reInflateFlags and FLAG_CONTENT_VIEW_HEADS_UP != 0) {
                         logger.logAsyncTaskProgress(row.loggingKey, "creating heads up remote view")
                         val isHeadsUpCompact = headsUpStyleProvider.shouldApplyCompactStyle()
-                        if (isHeadsUpCompact) {
+                        if (smt != null) {
+                            smt.headsUp
+                        } else if (isHeadsUpCompact) {
                             builder.createCompactHeadsUpContentView()
                         } else {
                             @Suppress("DEPRECATION") builder.createHeadsUpContentView()

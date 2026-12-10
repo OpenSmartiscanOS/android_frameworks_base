@@ -6,7 +6,7 @@ android_library {
     min_sdk_version: "36",
     srcs: ["src/**/*.kt"],
     manifest: "AndroidManifest.xml",
-    resource_dirs: [],
+    resource_dirs: ["res"],
     libs: ["org.smartiscan.ui.stubs", "org.smartiscan.sdk.stubs"],
     optional_uses_libs: ["org.smartiscan.ui", "org.smartiscan.sdk"],
 }

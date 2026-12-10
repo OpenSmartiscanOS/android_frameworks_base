@@ -453,7 +453,7 @@ constructor(
         maxNotificationsExcludesMedia = NotificationMinimalism.isEnabled
 
         dividerHeight =
-            max(1f, resources.getDimensionPixelSize(R.dimen.notification_divider_height).toFloat())
+            max(1f, org.smartiscan.systemui.adapter.NotificationGeometry.gap(resources.getDimensionPixelSize(R.dimen.notification_divider_height)).toFloat())
     }
 
     private val NotificationStackScrollLayout.childrenSequence: Sequence<ExpandableView>

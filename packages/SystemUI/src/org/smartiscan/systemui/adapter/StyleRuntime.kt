@@ -53,6 +53,8 @@ data class StyleSnapshot(
     val homeColor: Pair<String, Int>? = null,
     /** [homeColor] applies now (main thread, StyleCache.onTopPackage). */
     val homeOnTop: Boolean = false,
+    /** A11 notification card values (SmartiscanNotifications); null keeps the native templates. */
+    val notification: org.smartiscan.systemui.NotificationStyle? = null,
 )
 
 data class BatteryStatus(val charging: Boolean, val full: Boolean, val plugged: Boolean)
@@ -76,7 +78,9 @@ object StyleCache {
 
     /** Main thread: a snapshot from the worker with the current top package applied. */
     internal fun publish(s: StyleSnapshot) {
+        org.smartiscan.systemui.NotificationText.style = if (s.enabled) s.notification else null
         mutable.value = s.copy(homeOnTop = homeOnTop(s))
+        NotificationGeometry.onPublished()
     }
 
     private fun homeOnTop(s: StyleSnapshot) = s.enabled && s.homeColor != null && s.homeColor.first == topPackage
@@ -218,7 +222,7 @@ class StyleRuntime @Inject constructor(
                 val off = StyleSnapshot(userId, false)
                 mainExecutor.execute {
                     if (ticket == request.get() && userId == userTracker.userId) {
-                        StyleCache.mutable.value = off
+                        StyleCache.publish(off)
                         StatusBarGeometry.publish(off)
                     }
                 }
@@ -267,7 +271,8 @@ class StyleRuntime @Inject constructor(
                         Design.textPx(context, 33.75f), Design.px(context, 45f),
                         Design.px(context, 25f), Design.px(context, 150f))
                 } else null
-                snapshot = snapshot.copy(battery = art.toMap(), toast = toast, shade = loadShade(manager), qs = loadQs(manager),
+                snapshot = snapshot.copy(battery = art.toMap(), toast = toast, shade = loadShade(manager),
+                    notification = loadNotification(manager), qs = loadQs(manager),
                     statusIcons = statusIcons.toMap(), statusFont = statusFont,
                     // A11 values-sw432dp overrides the default 14sp with 32px.
                     clockTextPx = Design.textPx(context, 32f),
@@ -301,6 +306,16 @@ class StyleRuntime @Inject constructor(
         }
     }
 
+    /** A11 notification card colours (system.notification.*) and the theme fonts; all needed, else native. */
+    private fun loadNotification(manager: ThemeManager): org.smartiscan.systemui.NotificationStyle? {
+        val keys = listOf("title", "time", "text", "action", "icon.tint", "icon.circle", "icon.stroke", "card")
+        val c = keys.map { manager.getColor("system.notification.$it.color", 0) }
+        if (c.any { it == 0 }) return null
+        if (manager.getFont("font.ui.regular", 400) == null) return null
+        return org.smartiscan.systemui.NotificationStyle(Design.scale(context), Fonts.typeface(context, 400),
+            Fonts.typeface(context, Fonts.WEIGHT_BOLD), c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7])
+    }
+
     private fun loadShade(manager: ThemeManager): ShadeStyle? {
         val keys = listOf("status.background", "header.background", "header.shadow", "header.search",
             "header.divider", "footer.background", "tab.notifications.background", "tab.notifications.icon",
@@ -320,7 +335,7 @@ class StyleRuntime @Inject constructor(
         if (clock == 0 || date == 0 || tab == 0 || panel == 0 || status == 0) return null
         return ShadeStyle(Design.scale(context), artwork.toMap(),
             Fonts.typeface(context, 300), Fonts.typeface(context, 400), clock, date, tab, panel, status,
-            Fonts.typeface(context, Fonts.WEIGHT_BOLD))
+            Fonts.typeface(context, Fonts.WEIGHT_BOLD), manager.getDrawable("system.shade.clear_all")?.constantState)
     }
 
     private fun loadQs(manager: ThemeManager): QsStyle? {

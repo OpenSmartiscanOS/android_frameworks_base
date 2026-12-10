@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A11 smartisan_notification_template_material_base / big_text / inbox / big_picture (framework-res), drawn by
+  SystemUI for the standard notification styles (P1.3 stage 5). Only structure here: sizes, margins, colours and
+  fonts are set from design px and theme values by SmartiscanNotifications. NotificationText is created by
+  SmartiscanNotificationViewFactory (theme font), never by the RemoteViews class filter.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/smartiscan_notification"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <ImageView
+        android:id="@+id/smartiscan_notification_icon"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:id="@+id/smartiscan_notification_column"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/smartiscan_notification_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <org.smartiscan.systemui.NotificationText
+                android:id="@+id/smartiscan_notification_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1" />
+
+            <org.smartiscan.systemui.NotificationText
+                android:id="@+id/smartiscan_notification_time_divider"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="·"
+                android:visibility="gone" />
+
+            <DateTimeView
+                android:id="@+id/smartiscan_notification_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:visibility="gone" />
+
+            <Chronometer
+                android:id="@+id/smartiscan_notification_chronometer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <org.smartiscan.systemui.NotificationText
+            android:id="@+id/smartiscan_notification_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/smartiscan_notification_progress"
+            style="@android:style/Widget.Material.Light.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/smartiscan_notification_lines"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_line0" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:visibility="gone" />
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_line1" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:visibility="gone" />
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_line2" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:visibility="gone" />
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_line3" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:visibility="gone" />
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_line4" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:visibility="gone" />
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_line5" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:visibility="gone" />
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_line6" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:visibility="gone" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/smartiscan_notification_picture"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/smartiscan_notification_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_action0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_action1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+            <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_action2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

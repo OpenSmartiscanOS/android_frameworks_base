@@ -238,7 +238,7 @@ public abstract class ExpandableOutlineView extends ExpandableView {
         if (mAlwaysRoundBothCorners) {
             return res.getDimension(R.dimen.notification_shadow_radius);
         } else {
-            return res.getDimensionPixelSize(R.dimen.notification_corner_radius);
+            return org.smartiscan.systemui.adapter.NotificationGeometry.radius(res.getDimensionPixelSize(R.dimen.notification_corner_radius));
         }
     }
 

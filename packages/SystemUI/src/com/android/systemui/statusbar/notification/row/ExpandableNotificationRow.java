@@ -1655,6 +1655,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     public void onDensityOrFontScaleChanged() {
         super.onDensityOrFontScaleChanged();
         initDimens();
+        updateMaxRadius(); // Smartiscan: card radius follows the A11 style (P1.3)
         initBackground();
         reInflateViews();
         if (mChildrenContainer != null) {
@@ -3242,7 +3243,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
      * @return has the system set this notification to be expanded
      */
     public boolean isSystemExpanded() {
-        return mIsSystemExpanded;
+        return mIsSystemExpanded && !org.smartiscan.systemui.adapter.NotificationGeometry.active(); // Smartiscan: A11 keeps the first one collapsed (P1.3)
     }
 
     /**

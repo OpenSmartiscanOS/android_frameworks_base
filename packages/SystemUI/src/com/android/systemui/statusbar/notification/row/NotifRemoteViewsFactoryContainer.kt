@@ -35,9 +35,11 @@ constructor(
     optimizedLinearLayoutFactory: NotificationOptimizedLinearLayoutFactory,
     notificationViewFlipperFactory: Provider<NotificationViewFlipperFactory>,
     notificationRowIconViewInflaterFactory: NotificationRowIconViewInflaterFactory,
+    smartiscanFactory: org.smartiscan.systemui.adapter.SmartiscanNotificationViewFactory,
 ) : NotifRemoteViewsFactoryContainer {
     override val factories: Set<NotifRemoteViewsFactory> = buildSet {
         add(precomputedTextViewFactory)
+        add(smartiscanFactory) // Smartiscan: theme font of the A11 notification layout (P1.3)
         if (featureFlags.isEnabled(Flags.BIGPICTURE_NOTIFICATION_LAZY_LOADING)) {
             add(bigPictureLayoutInflaterFactory)
         }

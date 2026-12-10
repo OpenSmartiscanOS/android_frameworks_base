@@ -101,8 +101,8 @@ public class StackScrollAlgorithm {
 
     private void updateResources(Context context) {
         Resources res = context.getResources();
-        mPaddingBetweenElements = res.getDimensionPixelSize(
-                R.dimen.notification_divider_height);
+        mPaddingBetweenElements = org.smartiscan.systemui.adapter.NotificationGeometry.gap(res.getDimensionPixelSize(
+                R.dimen.notification_divider_height));
         mCollapsedSize = res.getDimensionPixelSize(R.dimen.notification_min_height);
         mEnableNotificationClipping = res.getBoolean(R.bool.notification_enable_clipping);
         mClipNotificationScrollToTop = res.getBoolean(R.bool.config_clipNotificationScrollToTop);
@@ -125,8 +125,8 @@ public class StackScrollAlgorithm {
         mNotificationScrimPadding = res.getDimensionPixelSize(R.dimen.notification_side_paddings);
         mMarginBottom = res.getDimensionPixelSize(R.dimen.notification_panel_margin_bottom);
         mQuickQsOffsetHeight = SystemBarUtils.getQuickQsOffsetHeight(context);
-        mSmallCornerRadius = res.getDimension(R.dimen.notification_corner_radius_small);
-        mLargeCornerRadius = res.getDimension(R.dimen.notification_corner_radius);
+        mSmallCornerRadius = org.smartiscan.systemui.adapter.NotificationGeometry.radius(res.getDimension(R.dimen.notification_corner_radius_small));
+        mLargeCornerRadius = org.smartiscan.systemui.adapter.NotificationGeometry.radius(res.getDimension(R.dimen.notification_corner_radius));
         mHeadsUpAnimator.updateResources(context);
     }
 
@@ -636,7 +636,7 @@ public class StackScrollAlgorithm {
         boolean shouldUsePadding =
                 !ambientState.isOnKeyguard()
                         || (ambientState.isBypassEnabled() && ambientState.isPulseExpanding());
-        return shouldUsePadding ? mNotificationScrimPadding : 0f;
+        return shouldUsePadding ? org.smartiscan.systemui.adapter.ShadePagesHost.scrimTopPadding(mNotificationScrimPadding) : 0f;
     }
 
     private boolean hasNonClearableNotifs(StackScrollAlgorithmState algorithmState) {

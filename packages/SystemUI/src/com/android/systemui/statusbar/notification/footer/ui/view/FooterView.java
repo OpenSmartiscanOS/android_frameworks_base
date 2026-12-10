@@ -135,12 +135,13 @@ public class FooterView extends StackScrollerDecorView {
      */
     public void setClearAllButtonVisible(boolean visible, boolean animate,
             Consumer<Boolean> onAnimationEnded) {
+        org.smartiscan.systemui.adapter.ShadePagesHost.clearAllVisible(visible); // Smartiscan: A11 broom (P1.3)
         setSecondaryVisible(visible, animate, onAnimationEnded);
     }
 
     /** See {@link this#setShouldBeHidden} below. */
     public boolean shouldBeHidden() {
-        return mShouldBeHidden;
+        return mShouldBeHidden || org.smartiscan.systemui.adapter.ShadePagesHost.isActive(); // Smartiscan: the broom replaces it
     }
 
     /**
@@ -334,6 +335,7 @@ public class FooterView extends StackScrollerDecorView {
 
     /** Set onClickListener for the clear all (end) button. */
     public void setClearAllButtonClickListener(OnClickListener listener) {
+        org.smartiscan.systemui.adapter.ShadePagesHost.clearAllListener(listener);
         if (mClearAllButtonClickListener == listener) return;
         mClearAllButtonClickListener = listener;
         mClearAllButton.setOnClickListener(listener);

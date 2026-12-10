@@ -17,6 +17,8 @@ data class ShadeStyle(
     val statusColor: Int,
     /** A11 network_info network_name: bold. */
     val carrierFont: Typeface,
+    /** A11 clear_all_bg (normal / pressed); optional, no broom without it. */
+    val clearAll: Drawable.ConstantState? = null,
 )
 
 data class ShadeHeaderText(val clock: String, val day: String, val date: String, val amPm: String?)

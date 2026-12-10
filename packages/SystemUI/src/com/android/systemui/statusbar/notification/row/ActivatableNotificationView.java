@@ -159,10 +159,15 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
             mNormalColor = mContext.getColor(
                     com.android.internal.R.color.materialColorSurfaceContainerHigh);
         }
+        mNormalColor = org.smartiscan.systemui.adapter.NotificationGeometry.cardColor(mNormalColor);
         mTintedRippleColor = mContext.getColor(
                 R.color.notification_ripple_tinted_color);
         mNormalRippleColor = mContext.getColor(
                 R.color.notification_ripple_untinted_color);
+        // Smartiscan: A11 cards have no pressed feedback (notification_material_bg has no state) (P1.3)
+        if (org.smartiscan.systemui.adapter.NotificationGeometry.active()) {
+            mTintedRippleColor = mNormalRippleColor = android.graphics.Color.TRANSPARENT;
+        }
         // Reset background color tint and override tint, as they are from an old theme
         mBgTint = NO_COLOR;
         mOverrideTint = NO_COLOR;

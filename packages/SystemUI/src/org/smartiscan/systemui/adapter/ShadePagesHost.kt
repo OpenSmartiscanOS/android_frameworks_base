@@ -34,6 +34,9 @@ object ShadePagesHost {
     private var backdrop: ShadeBackdrop? = null
     private var footer: View? = null
     private var carrier: android.widget.TextView? = null
+    private var broom: android.widget.ImageView? = null
+    private var clearAllVisible = false
+    private var clearAll: View.OnClickListener? = null
     private var nativeHeader: View? = null
     private var nativeHeaderRowHeight = 0
     private var nativeHeaderAlpha = 1f
@@ -80,6 +83,29 @@ object ShadePagesHost {
             root?.rootWindowInsets?.displayCutout?.safeInsetTop ?: 0)
     private val headerHeight: Int
         get() = headerTop + ((style.shade?.scale ?: 0f) * 200).roundToInt()
+
+    /** A11 has no gap between the header and the first card (StackScrollAlgorithm scrim top padding). */
+    @JvmStatic fun scrimTopPadding(native: Float): Float = if (active) 0f else native
+
+    /** Native FooterView: its clear-all state and action, used by the A11 broom; the footer itself is hidden. */
+    @JvmStatic fun clearAllVisible(visible: Boolean) {
+        clearAllVisible = visible
+        updateBroom()
+    }
+    @JvmStatic fun clearAllListener(listener: View.OnClickListener?) { clearAll = listener }
+
+    /**
+     * A11 SmartisanDismissView: the broom, bottom centre 83dp (207.5 design px) above the panel bottom, on the
+     * notifications page while something can be cleared; it shows and scales with the panel expansion.
+     */
+    private fun updateBroom() {
+        val b = broom ?: return
+        val shown = active && !quickSettings && clearAllVisible
+        b.visibility = if (shown) View.VISIBLE else View.INVISIBLE
+        b.alpha = fraction
+        b.scaleX = fraction
+        b.scaleY = fraction
+    }
 
     @JvmStatic fun notificationTop(native: Float): Float =
         if (active) headerHeight.toFloat() else native
@@ -176,6 +202,8 @@ object ShadePagesHost {
     private fun removeDecoration(view: FrameLayout) {
         carrier?.let { view.removeView(it) }
         carrier = null
+        broom?.let { view.removeView(it) }
+        broom = null
         header?.let { view.removeView(it) }
         backdrop?.let { view.removeView(it) }
         footer?.let { view.removeView(it) }
@@ -351,6 +379,19 @@ object ShadePagesHost {
                 view.addView(close, FrameLayout.LayoutParams(-1, (217.5f * scale).roundToInt(),
                     Gravity.BOTTOM).apply { bottomMargin = -(37.5f * scale).roundToInt() })
                 footer = close
+                shade.clearAll?.let { art ->
+                    val b = android.widget.ImageView(view.context).apply {
+                        setImageDrawable(art.newDrawable(resources).mutate())
+                        isClickable = true
+                        contentDescription = context.getString(R.string.accessibility_clear_all)
+                        setOnClickListener { v -> clearAll?.onClick(v) }
+                    }
+                    view.addView(b, FrameLayout.LayoutParams(-2, -2,
+                        Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                        bottomMargin = (207.5f * scale).roundToInt()
+                    })
+                    broom = b
+                }
                 val bar = ShadePageTabs(view.context, shade)
                 val bottom = view.rootWindowInsets?.getInsets(WindowInsets.Type.navigationBars())?.bottom ?: 0
                 view.addView(bar, FrameLayout.LayoutParams(-1, (75 * scale).toInt(), Gravity.BOTTOM).apply {
@@ -373,6 +414,7 @@ object ShadePagesHost {
                 }
             }
             backdrop?.expansion = fraction
+            updateBroom()
             footer?.alpha = fraction
             footer?.translationY = view.height * (1f - fraction)
             tabs?.alpha = fraction
@@ -415,6 +457,7 @@ object ShadePagesHost {
     private fun applyPages() {
         val view = root ?: return
         tabs?.select(quickSettings)
+        updateBroom()
         updateHeaderMotion()
         accessibility(view.findViewById(R.id.shared_notification_container), quickSettings)
         accessibility(view.findViewById(R.id.qs_frame), !quickSettings)
