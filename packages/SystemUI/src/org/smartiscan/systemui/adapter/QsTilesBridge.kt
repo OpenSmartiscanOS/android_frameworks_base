@@ -139,6 +139,8 @@ class QsTilesBridge(
                 // A11 WifiSmartisanTile / BluetoothTile / DndSmartisanTile toggle on tap; the A16 tiles open a
                 // dialog on click and toggle on their secondary (header) click.
                 available(key) && key in DIRECT_TOGGLE -> tiles[key]?.secondaryClick(null)
+                // A11 MobileDataTile switches at once; the A16 tile asks for confirmation before turning data on.
+                available(key) && key == "cell" -> setMobileData(states[key]?.active != true)
                 available(key) -> tiles[key]?.click(null)
                 // A11 has no unavailable state (VpnTile opens the VPN settings): a native tile that exists but
                 // is unavailable right now opens its settings page instead.
@@ -325,6 +327,20 @@ class QsTilesBridge(
                 audio.ringerMode = if (audio.ringerMode == selected) AudioManager.RINGER_MODE_NORMAL else selected
             }
             refreshThin()
+        }
+    }
+
+    /** Public TelephonyManager API (SystemUI holds MODIFY_PHONE_STATE), on the worker; the native tile follows. */
+    private fun setMobileData(enable: Boolean) {
+        val ticket = token.get()
+        onWorker {
+            val context = receiverContext ?: return@onWorker
+            if (ticket != registration || ticket != token.get()) return@onWorker
+            val sub = android.telephony.SubscriptionManager.getDefaultDataSubscriptionId()
+            if (sub == android.telephony.SubscriptionManager.INVALID_SUBSCRIPTION_ID) return@onWorker
+            context.getSystemService(android.telephony.TelephonyManager::class.java)
+                .createForSubscriptionId(sub)
+                .setDataEnabledForReason(android.telephony.TelephonyManager.DATA_ENABLED_REASON_USER, enable)
         }
     }
 

@@ -49,6 +49,10 @@ data class StyleSnapshot(
     val powerSaveColor: Int? = null,
     val lightIconColor: Int? = null,
     val darkIconColor: Int? = null,
+    /** The desktop asks for this icon colour while it owns the status bar (A11 USER_CUSTOMIZED decoration). */
+    val homeColor: Pair<String, Int>? = null,
+    /** [homeColor] applies now (main thread, StyleCache.onTopPackage). */
+    val homeOnTop: Boolean = false,
 )
 
 data class BatteryStatus(val charging: Boolean, val full: Boolean, val plugged: Boolean)
@@ -58,6 +62,31 @@ object StyleCache {
     val batteryStatus = batteryStatusMutable.asStateFlow()
     internal val mutable = MutableStateFlow(StyleSnapshot())
     val state = mutable.asStateFlow()
+    private var topPackage: String? = null // main thread
+
+    /** Main thread, from the native status bar attributes of the default display. */
+    @JvmStatic
+    fun onTopPackage(displayId: Int, packageName: String?) {
+        if (displayId != android.view.Display.DEFAULT_DISPLAY) return
+        topPackage = packageName
+        val s = mutable.value
+        val onTop = homeOnTop(s)
+        if (onTop != s.homeOnTop) mutable.value = s.copy(homeOnTop = onTop)
+    }
+
+    /** Main thread: a snapshot from the worker with the current top package applied. */
+    internal fun publish(s: StyleSnapshot) {
+        mutable.value = s.copy(homeOnTop = homeOnTop(s))
+    }
+
+    private fun homeOnTop(s: StyleSnapshot) = s.enabled && s.homeColor != null && s.homeColor.first == topPackage
+
+    /** Icon colour for a dark ([darkArea]) or light area; the desktop colour while the desktop is on top. */
+    fun iconColor(darkArea: Boolean): Int? {
+        val s = state.value
+        if (s.homeOnTop) s.homeColor?.let { return it.second }
+        return if (darkArea) s.lightIconColor else s.darkIconColor
+    }
 
     /**
      * The A11 battery shows plugging in with its own charging animation, so the native plug chip is skipped
@@ -87,6 +116,7 @@ class StyleRuntime @Inject constructor(
         Thread(job, "SmartiscanStyles").apply { isDaemon = true }
     }
     private val shadeClock = ShadeClock(context, userTracker, worker, mainExecutor)
+    private val shadeCarrier = ShadeCarrier(context, worker, mainExecutor)
     private val request = AtomicLong()
     private var resolver: ContentResolver? = null // worker only
     private var started = false
@@ -137,6 +167,7 @@ class StyleRuntime @Inject constructor(
         if (active) return
         active = true
         shadeClock.start()
+        shadeCarrier.start()
         // Protected system broadcast; raw status differs from A16's presentation isCharging.
         context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
             Context.RECEIVER_EXPORTED)?.let { publishBattery(it) }
@@ -148,6 +179,7 @@ class StyleRuntime @Inject constructor(
         if (!active) return
         active = false
         shadeClock.stop()
+        shadeCarrier.stop()
         context.unregisterReceiver(batteryReceiver)
         ThemeManager.from(context).removeListener(themeCallback)
         mainExecutor.execute { StyleCache.batteryStatusMutable.value = null }
@@ -175,6 +207,8 @@ class StyleRuntime @Inject constructor(
                 userResolver.registerContentObserver(
                     Settings.Secure.getUriFor("smartiscan_systemui"), false, observer)
                 userResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(HOME_COLOR_KEY), false, observer)
+                userResolver.registerContentObserver(
                     Settings.Secure.getUriFor("smartiscan_qs_tiles_layout"), false, observer)
             }
             val enabled = Settings.Secure.getInt(userResolver, "smartiscan_systemui", 0) == 1
@@ -197,7 +231,8 @@ class StyleRuntime @Inject constructor(
                 ?.split('|')?.map(String::trim)?.filter(String::isNotEmpty)?.distinct()?.take(64)
                 ?: QsTilesBridge.specKeys.keys.toList()
             var snapshot = StyleSnapshot(userId, enabled, current?.id, current?.generation ?: -1,
-                qsLayout = layout)
+                qsLayout = layout,
+                homeColor = parseHomeColor(Settings.Secure.getString(userResolver, HOME_COLOR_KEY)))
             if (current != null) {
                 val art = mutableMapOf<String, Drawable.ConstantState>()
                 for (family in listOf("normal", "power_save")) {
@@ -251,7 +286,7 @@ class StyleRuntime @Inject constructor(
             val ready = snapshot
             mainExecutor.execute {
                 if (ticket == request.get() && userId == userTracker.userId) {
-                    StyleCache.mutable.value = ready
+                    StyleCache.publish(ready)
                     StatusBarGeometry.publish(ready)
                 }
             }
@@ -281,9 +316,11 @@ class StyleRuntime @Inject constructor(
         val date = manager.getColor("system.shade.header.date.color", 0)
         val tab = manager.getColor("system.shade.tab.text.color", 0)
         val panel = manager.getColor("system.shade.panel.color", 0)
-        if (clock == 0 || date == 0 || tab == 0 || panel == 0) return null
+        val status = manager.getColor("system.shade.status.color", 0)
+        if (clock == 0 || date == 0 || tab == 0 || panel == 0 || status == 0) return null
         return ShadeStyle(Design.scale(context), artwork.toMap(),
-            Fonts.typeface(context, 300), Fonts.typeface(context, 400), clock, date, tab, panel)
+            Fonts.typeface(context, 300), Fonts.typeface(context, 400), clock, date, tab, panel, status,
+            Fonts.typeface(context, Fonts.WEIGHT_BOLD))
     }
 
     private fun loadQs(manager: ThemeManager): QsStyle? {
@@ -365,6 +402,16 @@ class StyleRuntime @Inject constructor(
 }
 
 private const val MAX_RETRIES = 8
+
+/** Written by our desktop (SmartiscanLauncher StatusBarColor): "<package>:#AARRGGBB", empty = none. */
+private const val HOME_COLOR_KEY = "smartiscan_statusbar_home_color"
+
+private fun parseHomeColor(value: String?): Pair<String, Int>? {
+    val i = value?.lastIndexOf(':') ?: return null
+    if (i <= 0) return null
+    val color = try { android.graphics.Color.parseColor(value.substring(i + 1)) } catch (e: IllegalArgumentException) { return null }
+    return value.substring(0, i) to color
+}
 
 /**
  * org.smartiscan.sdk and org.smartiscan.ui are optional shared libraries of SystemUI (Android.bp

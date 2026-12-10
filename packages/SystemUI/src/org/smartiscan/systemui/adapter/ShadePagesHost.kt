@@ -33,6 +33,7 @@ object ShadePagesHost {
     private var header: ShadeHeader? = null
     private var backdrop: ShadeBackdrop? = null
     private var footer: View? = null
+    private var carrier: android.widget.TextView? = null
     private var nativeHeader: View? = null
     private var nativeHeaderRowHeight = 0
     private var nativeHeaderAlpha = 1f
@@ -102,7 +103,15 @@ object ShadePagesHost {
         launchClock = clock
     }
 
-    fun headerForeground(native: Int) = if (active) style.lightIconColor ?: native else native
+    fun headerForeground(native: Int) = if (active) style.shade?.statusColor ?: native else native
+
+    /** The native clock and date of the status row give way to the carrier names (A11); TextAppearance restores. */
+    @JvmStatic fun hideRowText(view: android.widget.TextView) {
+        if (active) view.setTextColor(android.graphics.Color.TRANSPARENT)
+    }
+
+    /** Battery tint marker of the two-page status row (SmartiscanBattery uses the A11 row colour). */
+    @JvmField val STATUS_ROW = com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark { true }
 
     fun headerProgress(native: Float) = if (active) 0f else native
     fun headerScrollY(native: Int) = if (active) 0 else native
@@ -118,13 +127,20 @@ object ShadePagesHost {
             ((headerHeight + offset) / headerHeight.coerceAtLeast(1)).coerceIn(0f, 1f)
         header?.translationY = offset
         header?.alpha = opacity
+        carrier?.translationY = offset
+        carrier?.alpha = opacity
         nativeHeader?.let {
             it.translationY = if (active) offset + (if (nativeHeaderRowHeight > 0) (headerTop - nativeHeaderRowHeight).coerceAtLeast(0) / 2f else 0f) else 0f
             it.alpha = if (active) opacity else nativeHeaderAlpha
         }
     }
 
+    /** A11 NetworkNameGroup: one name per SIM, divider between. */
+    private fun carrierText(names: List<String>) = names.joinToString(" | ")
+
     private fun removeDecoration(view: FrameLayout) {
+        carrier?.let { view.removeView(it) }
+        carrier = null
         header?.let { view.removeView(it) }
         backdrop?.let { view.removeView(it) }
         footer?.let { view.removeView(it) }
@@ -155,6 +171,9 @@ object ShadePagesHost {
                 }
                 launch {
                     ShadeClockCache.state.collect { header?.updateText(it) }
+                }
+                launch {
+                    ShadeCarrierCache.state.collect { carrier?.text = carrierText(it) }
                 }
             }
         }
@@ -271,6 +290,24 @@ object ShadePagesHost {
                     topMargin = headerTop
                 })
                 header = top
+                // A11 notification_panel_status_bar: carrier names on the left instead of the clock and date
+                // (irregular_status_bar_margin_left 192 + network_name marginLeft 6; network_name_text_size 12dp =
+                // 30 px at 400 dpi; bold; 0xB3FFFFFF), group at most network_name_group_max_width 432.
+                val names = android.widget.TextView(view.context).apply {
+                    typeface = shade.carrierFont
+                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 30 * scale)
+                    setTextColor(shade.statusColor)
+                    gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                    isSingleLine = true
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    maxWidth = (432 * scale).roundToInt()
+                    includeFontPadding = false
+                    text = carrierText(ShadeCarrierCache.state.value)
+                }
+                view.addView(names, FrameLayout.LayoutParams(-2, headerTop).apply {
+                    leftMargin = (198 * scale).roundToInt()
+                })
+                carrier = names
                 val close = View(view.context).apply {
                     this.background = shade.artwork.getValue("system.shade.footer.background")
                         .newDrawable(resources).mutate()

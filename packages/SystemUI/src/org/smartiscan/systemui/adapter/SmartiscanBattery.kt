@@ -40,7 +40,9 @@ fun SmartiscanBattery(
             fillArt.newDrawable(context.resources).mutate())
     }
     var bounds by remember { mutableStateOf(Rect()) }
-    val themeTint = if (isDarkProvider().isDarkTheme(bounds)) cache.lightIconColor else cache.darkIconColor
+    val area = isDarkProvider()
+    val themeTint = if (area === ShadePagesHost.STATUS_ROW) cache.shade?.statusColor
+        else StyleCache.iconColor(area.isDarkTheme(bounds))
     if (!state.powerSave && state.displayLevel > 10 && themeTint == null) return false
     val tint = themeTint ?: 0
     val description = viewModel.contentDescription.load() ?: ""

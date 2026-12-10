@@ -168,6 +168,7 @@ constructor(
                 letterboxDetails: Array<LetterboxDetails>,
             ) {
                 if (displayId != thisDisplayId) return
+                org.smartiscan.systemui.adapter.StyleCache.onTopPackage(displayId, packageName)
                 _originalStatusBarAttributes.value =
                     StatusBarAttributes(
                         appearance,

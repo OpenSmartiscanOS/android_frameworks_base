@@ -13,6 +13,10 @@ data class ShadeStyle(
     val dateColor: Int,
     val tabColor: Int,
     val panelColor: Int,
+    /** Carrier name and icons of the black status row (A11 0xB3FFFFFF). */
+    val statusColor: Int,
+    /** A11 network_info network_name: bold. */
+    val carrierFont: Typeface,
 )
 
 data class ShadeHeaderText(val clock: String, val day: String, val date: String, val amPm: String?)

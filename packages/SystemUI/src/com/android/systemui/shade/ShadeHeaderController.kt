@@ -441,7 +441,7 @@ constructor(
                         BatteryWithChargeStatus(
                             modifier = Modifier.wrapContentSize(),
                             viewModelFactory = tandemBatteryViewModelFactory,
-                            isDarkProvider = { IsAreaDark { dark } },
+                            isDarkProvider = { if (pages) ShadePagesHost.STATUS_ROW else IsAreaDark { dark } },
                             showPercentMode =
                                 if (showBatteryEstimate) ShowPercentMode.PreferEstimate
                                 else ShowPercentMode.Always,
@@ -464,7 +464,7 @@ constructor(
                         BatteryWithPercent(
                             modifier = Modifier.wrapContentSize(),
                             viewModel = viewModel,
-                            isDarkProvider = { IsAreaDark { dark } },
+                            isDarkProvider = { if (pages) ShadePagesHost.STATUS_ROW else IsAreaDark { dark } },
                             showPercent = viewModel.isBatteryPercentSettingEnabled,
                             showEstimate = showBatteryEstimate,
                         )
@@ -564,10 +564,8 @@ constructor(
             getBgColor(),
         )
         iconManager.setTint(getFgColor(), getBgColor())
-        if (ShadePagesHost.isActive()) {
-            clock.setTextColor(getFgColor())
-            date.setTextColor(getFgColor())
-        }
+        ShadePagesHost.hideRowText(clock)
+        ShadePagesHost.hideRowText(date)
         if (!NewStatusBarIcons.isEnabled) {
             batteryIcon.updateColors(getFgColor(), getBgColor(), getFgColor())
         }

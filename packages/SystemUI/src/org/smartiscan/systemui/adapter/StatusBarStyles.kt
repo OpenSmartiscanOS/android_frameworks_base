@@ -25,8 +25,8 @@ object StatusBarStyles {
         val style = StyleCache.state.value
         if (!style.enabled || style.statusFont == null ||
             style.lightIconColor == null || style.darkIconColor == null) return nativeTint
-        return if (Color.red(nativeTint) + Color.green(nativeTint) + Color.blue(nativeTint) < 384)
-            style.darkIconColor else style.lightIconColor
+        return StyleCache.iconColor(Color.red(nativeTint) + Color.green(nativeTint) + Color.blue(nativeTint) >= 384)
+            ?: nativeTint
     }
 
     fun wifiKey(icon: WifiIcon.Visible): String? {
@@ -100,8 +100,7 @@ class StatusIconStyle(private val view: ImageView) {
     fun tint(nativeTint: Int) {
         val style = StyleCache.state.value
         val color = if (themed) {
-            if (Color.red(nativeTint) + Color.green(nativeTint) + Color.blue(nativeTint) < 384)
-                style.darkIconColor else style.lightIconColor
+            StyleCache.iconColor(Color.red(nativeTint) + Color.green(nativeTint) + Color.blue(nativeTint) >= 384)
         } else null
         view.imageTintList = ColorStateList.valueOf(color ?: nativeTint)
     }
