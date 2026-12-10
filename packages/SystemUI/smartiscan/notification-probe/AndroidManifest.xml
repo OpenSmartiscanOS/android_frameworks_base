@@ -1,9 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.smartiscan.notification.probe">
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <application android:label="Notification acceptance probe" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"/>
-    </application>
-    <instrumentation android:name=".GestureInstrumentation"
-        android:targetPackage="org.smartiscan.notification.probe"
-        android:label="Two-finger shade acceptance"/>
-</manifest>

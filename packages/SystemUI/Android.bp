@@ -1109,7 +1109,8 @@ systemui_optimized_java_defaults {
 
 android_app {
     name: "SystemUI",
-    uses_libs: ["org.smartiscan.ui", "org.smartiscan.sdk"],
+    // Smartiscan: optional, SystemUI starts native without them (StyleRuntime SmartiscanLibraries)
+    optional_uses_libs: ["org.smartiscan.ui", "org.smartiscan.sdk"],
     defaults: [
         "platform_app_defaults",
         "SystemUI_optimized_defaults",

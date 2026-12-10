@@ -56,10 +56,21 @@ object StyleCache {
     internal val mutable = MutableStateFlow(StyleSnapshot())
     val state = mutable.asStateFlow()
 
-    /** The A11 battery owns its charging animation once the complete theme is cached. */
-    val handlesPlugAnimation: Boolean
-        get() = state.value.let { it.enabled && it.battery.size == 204 &&
-            it.powerSaveColor != null && it.lightIconColor != null && it.darkIconColor != null }
+    /**
+     * The A11 battery shows plugging in with its own charging animation, so the native plug chip is skipped
+     * (SystemEventCoordinator.notifyPluggedIn). Only when SmartiscanBattery will really draw for [level]: switch
+     * on, the raw battery broadcast received, and every image and colour that level needs in either power mode.
+     */
+    @JvmStatic
+    fun handlesPlugAnimation(level: Int): Boolean {
+        val s = state.value
+        if (!s.enabled || batteryStatus.value == null) return false
+        if (s.powerSaveColor == null || s.lightIconColor == null || s.darkIconColor == null) return false
+        val shown = level.coerceIn(1, 100)
+        val keys = listOf("normal.level_$shown", "power_save.level_$shown", "full", "normal.background",
+            "low.background", "power_save.background")
+        return keys.all { "system.statusbar.battery.$it" in s.battery }
+    }
 }
 
 /** Native startup/user/config callbacks. Provider/Binder/file work stays on the worker. */
@@ -80,7 +91,10 @@ class StyleRuntime @Inject constructor(
         override fun onChange(selfChange: Boolean) { reload() }
     }
     private val userCallback = object : UserTracker.Callback {
-        override fun onUserChanged(newUser: Int, userContext: Context) { shadeClock.refresh(); reload() }
+        override fun onUserChanged(newUser: Int, userContext: Context) {
+            if (StyleCache.state.value.enabled) shadeClock.refresh()
+            reload()
+        }
         override fun onUserChanging(newUser: Int, userContext: Context) {
             request.incrementAndGet()
             ShadeClockCache.mutable.value = org.smartiscan.systemui.ShadeHeaderText("", "", "", null)
@@ -100,25 +114,51 @@ class StyleRuntime @Inject constructor(
         mainExecutor.execute { StyleCache.batteryStatusMutable.value = value }
     }
 
-    private val themeCallback = ThemeManager.ThemeListener { reload() }
+    private val themeCallback by lazy { ThemeManager.ThemeListener { reload() } }
+    private var active = false // worker only: theme, battery and clock work registered
+    private var retries = 0 // worker only: theme service not reachable yet
+    private var lastConfig: String? = null
 
     override fun start() {
         if (started) return
         started = true
+        // The shared libraries are optional for SystemUI: without them everything stays native.
+        if (!SmartiscanLibraries.present) return
         userTracker.addCallback(userCallback, mainExecutor)
         // Return without waiting for a Binder request or resource decode.
-        worker.execute {
-            shadeClock.start()
-            // Protected system broadcast; raw status differs from A16's presentation isCharging.
-            context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-                Context.RECEIVER_EXPORTED)?.let { publishBattery(it) }
-            ThemeManager.from(context).addListener(worker, themeCallback)
-            reload()
-        }
+        worker.execute { reload() }
+    }
+
+    /** Switch on: theme, raw battery and shade clock updates. Worker only. */
+    private fun activate() {
+        if (active) return
+        active = true
+        shadeClock.start()
+        // Protected system broadcast; raw status differs from A16's presentation isCharging.
+        context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            Context.RECEIVER_EXPORTED)?.let { publishBattery(it) }
+        ThemeManager.from(context).addListener(worker, themeCallback)
+    }
+
+    /** Switch off: only the switch observer stays; no decoding, retries or broadcasts. Worker only. */
+    private fun deactivate() {
+        if (!active) return
+        active = false
+        shadeClock.stop()
+        context.unregisterReceiver(batteryReceiver)
+        ThemeManager.from(context).removeListener(themeCallback)
+        mainExecutor.execute { StyleCache.batteryStatusMutable.value = null }
     }
 
     override fun onConfigChanged(newConfig: Configuration) {
-        if (started) { shadeClock.refresh(); reload() }
+        if (!started || !SmartiscanLibraries.present) return
+        // Only what changes the decoded images, fonts or design scale; not rotation alone.
+        val key = "" + newConfig.densityDpi + "/" + newConfig.fontScale + "/" + newConfig.smallestScreenWidthDp +
+            "/" + (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) + "/" + newConfig.locales
+        if (key == lastConfig) return
+        lastConfig = key
+        if (StyleCache.state.value.enabled) shadeClock.refresh()
+        reload()
     }
 
     private fun reload() {
@@ -133,6 +173,19 @@ class StyleRuntime @Inject constructor(
                     Settings.Secure.getUriFor("smartiscan_systemui"), false, observer)
             }
             val enabled = Settings.Secure.getInt(userResolver, "smartiscan_systemui", 0) == 1
+            if (!enabled) {
+                deactivate()
+                retries = 0
+                val off = StyleSnapshot(userId, false)
+                mainExecutor.execute {
+                    if (ticket == request.get() && userId == userTracker.userId) {
+                        StyleCache.mutable.value = off
+                        StatusBarGeometry.publish(off)
+                    }
+                }
+                return@execute
+            }
+            activate()
             val manager = ThemeManager.from(context)
             val current = manager.current // first call deliberately runs on worker
             var snapshot = StyleSnapshot(userId, enabled, current?.id, current?.generation ?: -1)
@@ -193,8 +246,13 @@ class StyleRuntime @Inject constructor(
                     StatusBarGeometry.publish(ready)
                 }
             }
-            if (current == null) {
-                worker.schedule({ if (ticket == request.get()) reload() }, 5, TimeUnit.SECONDS)
+            // The theme service may start after SystemUI: retry a few times (5 s, 10 s, ... up to 60 s, 8 tries),
+            // then rely on the theme listener and the switch observer.
+            if (current == null && retries < MAX_RETRIES) {
+                val delay = minOf(60L, 5L shl retries++)
+                worker.schedule({ if (ticket == request.get()) reload() }, delay, TimeUnit.SECONDS)
+            } else if (current != null) {
+                retries = 0
             }
         }
     }
@@ -220,6 +278,7 @@ class StyleRuntime @Inject constructor(
     }
 
     override fun dump(pw: PrintWriter, args: Array<out String>) {
+        pw.println("libraries=" + SmartiscanLibraries.present + " active=" + active + " retries=" + retries)
         pw.println("batteryStatus=" + StyleCache.batteryStatus.value)
         val s = StyleCache.state.value
         ShadePagesHost.dump(pw)
@@ -228,5 +287,25 @@ class StyleRuntime @Inject constructor(
             " shadeReady=" + (s.shade != null) + " toastReady=" + (s.toast != null) + " statusIcons=" + s.statusIcons.size)
         pw.println("clockTextPx=" + s.clockTextPx + " clockWeight=" + s.statusFont?.weight +
             " statusBarHeightPx=" + s.statusBarHeightPx + " contentEndPx=" + s.statusBarContentEndPx)
+    }
+}
+
+private const val MAX_RETRIES = 8
+
+/**
+ * org.smartiscan.sdk and org.smartiscan.ui are optional shared libraries of SystemUI (Android.bp
+ * optional_uses_libs): without them SystemUI still starts, and every Smartiscan entry stays native because the
+ * cache is never enabled. Checked once; only this object touches the classes by name.
+ */
+object SmartiscanLibraries {
+    val present: Boolean by lazy {
+        try {
+            Class.forName("org.smartiscan.sdk.theme.ThemeManager")
+            Class.forName("org.smartiscan.ui.Design")
+            true
+        } catch (e: Throwable) {
+            android.util.Log.w("SmartiscanStyles", "shared libraries missing, native SystemUI: " + e)
+            false
+        }
     }
 }

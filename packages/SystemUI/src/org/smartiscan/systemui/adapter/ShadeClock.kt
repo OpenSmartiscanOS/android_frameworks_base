@@ -42,6 +42,14 @@ class ShadeClock(
         refresh()
     }
 
+    /** Switch off (StyleRuntime, worker): no more time broadcasts or setting reads. */
+    fun stop() {
+        generation.incrementAndGet()
+        try { context.unregisterReceiver(receiver) } catch (e: IllegalArgumentException) { }
+        resolver?.unregisterContentObserver(observer)
+        resolver = null
+    }
+
     fun refresh() {
         val ticket = generation.incrementAndGet()
         worker.execute {

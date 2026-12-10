@@ -409,8 +409,6 @@
     <protected-broadcast android:name="com.android.systemui.action.LAUNCH_SYSTEM_MEDIA_OUTPUT_DIALOG" />
     <protected-broadcast android:name="com.android.systemui.STARTED" />
 
-    <uses-permission android:name="org.smartiscan.permission.ACCESS_RUNTIME" />
-
     <application
         android:name=".application.impl.SystemUIApplicationImpl"
         android:persistent="true"

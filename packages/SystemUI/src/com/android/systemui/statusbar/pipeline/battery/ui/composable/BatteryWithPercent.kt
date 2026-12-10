@@ -29,8 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import com.android.systemui.common.ui.compose.load
-import org.smartiscan.systemui.adapter.SmartiscanBattery
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.platform.LocalContext
@@ -69,7 +67,7 @@ fun BatteryWithPercent(
         }
     }
 
-    if (SmartiscanBattery(viewModel, modifier, isDarkProvider)) return
+    if (org.smartiscan.systemui.adapter.SmartiscanBattery(viewModel, modifier, isDarkProvider)) return
 
     Row(
         modifier =

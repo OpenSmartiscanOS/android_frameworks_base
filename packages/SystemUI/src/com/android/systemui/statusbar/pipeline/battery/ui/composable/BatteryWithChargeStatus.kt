@@ -16,7 +16,6 @@
 
 package com.android.systemui.statusbar.pipeline.battery.ui.composable
 
-import org.smartiscan.systemui.adapter.SmartiscanBattery
 import android.graphics.Rect
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,7 +64,7 @@ fun BatteryWithChargeStatus(
     val viewModel =
         rememberViewModel(traceName = "BatteryWithPercent") { viewModelFactory.create() }
 
-    if (SmartiscanBattery(viewModel, modifier, isDarkProvider)) return
+    if (org.smartiscan.systemui.adapter.SmartiscanBattery(viewModel, modifier, isDarkProvider)) return
 
     val batteryHeight =
         with(LocalDensity.current) {
