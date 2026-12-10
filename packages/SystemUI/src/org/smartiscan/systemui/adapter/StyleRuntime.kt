@@ -27,6 +27,7 @@ import org.smartiscan.sdk.theme.ThemeManager
 import org.smartiscan.ui.Design
 import org.smartiscan.ui.Fonts
 import org.smartiscan.systemui.ToastStyle
+import org.smartiscan.systemui.ShadeStyle
 
 /** Immutable publication; UI consumes only memory, never ThemeManager or Settings. */
 data class StyleSnapshot(
@@ -36,6 +37,7 @@ data class StyleSnapshot(
     val generation: Long = -1,
     val battery: Map<String, Drawable.ConstantState> = emptyMap(),
     val toast: ToastStyle? = null,
+    val shade: ShadeStyle? = null,
     val statusIcons: Map<String, Drawable.ConstantState> = emptyMap(),
     val statusFont: android.graphics.Typeface? = null,
     val clockTextPx: Float = 0f,
@@ -70,6 +72,7 @@ class StyleRuntime @Inject constructor(
     private val worker = Executors.newSingleThreadScheduledExecutor { job ->
         Thread(job, "SmartiscanStyles").apply { isDaemon = true }
     }
+    private val shadeClock = ShadeClock(context, userTracker, worker, mainExecutor)
     private val request = AtomicLong()
     private var resolver: ContentResolver? = null // worker only
     private var started = false
@@ -77,9 +80,10 @@ class StyleRuntime @Inject constructor(
         override fun onChange(selfChange: Boolean) { reload() }
     }
     private val userCallback = object : UserTracker.Callback {
-        override fun onUserChanged(newUser: Int, userContext: Context) { reload() }
+        override fun onUserChanged(newUser: Int, userContext: Context) { shadeClock.refresh(); reload() }
         override fun onUserChanging(newUser: Int, userContext: Context) {
             request.incrementAndGet()
+            ShadeClockCache.mutable.value = org.smartiscan.systemui.ShadeHeaderText("", "", "", null)
             StyleCache.mutable.value = StyleSnapshot()
             StatusBarGeometry.publish(StyleCache.mutable.value)
         }
@@ -104,6 +108,7 @@ class StyleRuntime @Inject constructor(
         userTracker.addCallback(userCallback, mainExecutor)
         // Return without waiting for a Binder request or resource decode.
         worker.execute {
+            shadeClock.start()
             // Protected system broadcast; raw status differs from A16's presentation isCharging.
             context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
                 Context.RECEIVER_EXPORTED)?.let { publishBattery(it) }
@@ -113,7 +118,7 @@ class StyleRuntime @Inject constructor(
     }
 
     override fun onConfigChanged(newConfig: Configuration) {
-        if (started) reload()
+        if (started) { shadeClock.refresh(); reload() }
     }
 
     private fun reload() {
@@ -165,7 +170,7 @@ class StyleRuntime @Inject constructor(
                         Design.textPx(context, 33.75f), Design.px(context, 45f),
                         Design.px(context, 25f), Design.px(context, 150f))
                 } else null
-                snapshot = snapshot.copy(battery = art.toMap(), toast = toast,
+                snapshot = snapshot.copy(battery = art.toMap(), toast = toast, shade = loadShade(manager),
                     statusIcons = statusIcons.toMap(), statusFont = statusFont,
                     // A11 values-sw432dp overrides the default 14sp with 32px.
                     clockTextPx = Design.textPx(context, 32f),
@@ -194,13 +199,33 @@ class StyleRuntime @Inject constructor(
         }
     }
 
+    private fun loadShade(manager: ThemeManager): ShadeStyle? {
+        val keys = listOf("status.background", "header.background", "header.shadow", "header.search",
+            "header.divider", "footer.background", "tab.notifications.background", "tab.notifications.icon",
+            "tab.switches.background", "tab.switches.icon")
+        val artwork = mutableMapOf<String, Drawable.ConstantState>()
+        for (suffix in keys) {
+            val key = "system.shade." + suffix
+            artwork[key] = manager.getDrawable(key)?.constantState ?: return null
+        }
+        if (manager.getFont("font.ui.light", 300) == null ||
+                manager.getFont("font.ui.regular", 400) == null) return null
+        val clock = manager.getColor("system.shade.header.clock.color", 0)
+        val date = manager.getColor("system.shade.header.date.color", 0)
+        val tab = manager.getColor("system.shade.tab.text.color", 0)
+        val panel = manager.getColor("system.shade.panel.color", 0)
+        if (clock == 0 || date == 0 || tab == 0 || panel == 0) return null
+        return ShadeStyle(Design.scale(context), artwork.toMap(),
+            Fonts.typeface(context, 300), Fonts.typeface(context, 400), clock, date, tab, panel)
+    }
+
     override fun dump(pw: PrintWriter, args: Array<out String>) {
         pw.println("batteryStatus=" + StyleCache.batteryStatus.value)
         val s = StyleCache.state.value
         ShadePagesHost.dump(pw)
         pw.println("user=" + s.userId + " enabled=" + s.enabled + " theme=" + s.themeId)
         pw.println("generation=" + s.generation + " batteryKeys=" + s.battery.size +
-            " toastReady=" + (s.toast != null) + " statusIcons=" + s.statusIcons.size)
+            " shadeReady=" + (s.shade != null) + " toastReady=" + (s.toast != null) + " statusIcons=" + s.statusIcons.size)
         pw.println("clockTextPx=" + s.clockTextPx + " clockWeight=" + s.statusFont?.weight +
             " statusBarHeightPx=" + s.statusBarHeightPx + " contentEndPx=" + s.statusBarContentEndPx)
     }

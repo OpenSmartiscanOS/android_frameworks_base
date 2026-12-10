@@ -519,6 +519,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     }
 
     private void onNotificationScrolled(int newScrollPosition) {
+        ShadePagesHost.notificationScrolled(newScrollPosition);
         updateExpansionEnabledAmbient();
     }
 
@@ -1459,7 +1460,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     public float calculateNotificationsTopPadding(boolean isShadeExpanding,
             int keyguardNotificationStaticPadding, float expandedFraction) {
         SceneContainerFlag.assertInLegacyMode();
-        if (ShadePagesHost.isActive()) return mQuickQsHeaderHeight;
+        if (ShadePagesHost.isActive()) return ShadePagesHost.notificationTop(mQuickQsHeaderHeight);
         float topPadding;
         boolean keyguardShowing = mBarState == KEYGUARD;
         if (mSplitShadeEnabled) {

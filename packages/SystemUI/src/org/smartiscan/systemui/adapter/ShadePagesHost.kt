@@ -16,14 +16,27 @@ import kotlinx.coroutines.flow.combine
 import java.util.function.BiConsumer
 import com.android.systemui.statusbar.notification.stack.ui.view.SharedNotificationContainer
 import org.smartiscan.systemui.ShadePageTabs
+import org.smartiscan.systemui.ShadeHeader
+import org.smartiscan.systemui.ShadeBackdrop
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
- * Main-thread state shared by the two existing sibling containers. Never changes native visibility,
- * alpha or parentage. Reserves the tab strip in the existing content containers. Theme/setting publication waits for the current touch stream.
+ * Main-thread state shared by the two existing sibling containers. Keeps notification visibility,
+ * alpha and parentage intact. Header motion/tint and content insets restore current native values.
+ * Theme/setting publication waits for the current touch stream.
  */
 object ShadePagesHost {
     private var root: FrameLayout? = null
     private var tabs: ShadePageTabs? = null
+    private var header: ShadeHeader? = null
+    private var backdrop: ShadeBackdrop? = null
+    private var footer: View? = null
+    private var nativeHeader: View? = null
+    private var nativeHeaderAlpha = 1f
+    private var refreshNativeHeader: Runnable? = null
+    private var launchClock: Runnable? = null
+    private var notificationScroll = 0
     private var nativeUpdate: BiConsumer<Boolean, Boolean>? = null
     private var style = StyleSnapshot()
     private var pendingStyle: StyleSnapshot? = null
@@ -45,7 +58,7 @@ object ShadePagesHost {
     private val accessibility = mutableMapOf<View, Int>()
 
     fun dump(pw: java.io.PrintWriter) {
-        pw.println("shadePages active=$active switches=$quickSettings compatible=$compatible fraction=$fraction touching=$touching hasNotifications=$hasNotifications openingGesture=$openingGesture twoFinger=$twoFinger")
+        pw.println("shadePages active=$active switches=$quickSettings compatible=$compatible fraction=$fraction notificationScroll=$notificationScroll headerTop=$headerTop touching=$touching hasNotifications=$hasNotifications openingGesture=$openingGesture twoFinger=$twoFinger")
     }
 
     /** Notifications retain their empty/footer layout while the other page is displayed. */
@@ -54,6 +67,59 @@ object ShadePagesHost {
 
     fun notificationQsFullscreen(native: Flow<Boolean>): Flow<Boolean> =
         combine(native, mounted) { value, pages -> value && !pages }
+
+    private val headerTop: Int
+        get() = maxOf(style.statusBarHeightPx,
+            root?.rootWindowInsets?.getInsets(WindowInsets.Type.statusBars())?.top ?: 0,
+            root?.rootWindowInsets?.displayCutout?.safeInsetTop ?: 0)
+    private val headerHeight: Int
+        get() = headerTop + ((style.shade?.scale ?: 0f) * 200).roundToInt()
+
+    @JvmStatic fun notificationTop(native: Float): Float =
+        if (active) headerHeight.toFloat() else native
+
+    @JvmStatic fun notificationScrolled(position: Int) {
+        notificationScroll = position.coerceAtLeast(0)
+        updateHeaderMotion()
+    }
+
+    fun bindHeader(view: View, refresh: Runnable, clock: Runnable) {
+        if (view.context.display?.displayId != 0) return
+        nativeHeader = view
+        refreshNativeHeader = refresh
+        launchClock = clock
+    }
+
+    fun headerForeground(native: Int) = if (active) style.lightIconColor ?: native else native
+
+    fun headerProgress(native: Float) = if (active) 0f else native
+    fun headerScrollY(native: Int) = if (active) 0 else native
+    fun headerAlpha(view: View, alpha: Float) {
+        nativeHeaderAlpha = alpha
+        if (!active) view.alpha = alpha else updateHeaderMotion()
+    }
+
+    private fun updateHeaderMotion() {
+        val offset = if (quickSettings) -((root?.height ?: 0) * (1f - fraction))
+            else -((root?.height ?: 0) * (1f - fraction)).coerceAtMost(headerHeight.toFloat()) - notificationScroll
+        val opacity = if (quickSettings) 1f else
+            ((headerHeight + offset) / headerHeight.coerceAtLeast(1)).coerceIn(0f, 1f)
+        header?.translationY = offset
+        header?.alpha = opacity
+        nativeHeader?.let {
+            it.translationY = if (active) offset else 0f
+            it.alpha = if (active) opacity else nativeHeaderAlpha
+        }
+    }
+
+    private fun removeDecoration(view: FrameLayout) {
+        header?.let { view.removeView(it) }
+        backdrop?.let { view.removeView(it) }
+        footer?.let { view.removeView(it) }
+        footer = null
+        header = null
+        backdrop = null
+    }
 
     @JvmStatic fun isReady() = ready
     @JvmStatic fun isActive() = active
@@ -67,11 +133,16 @@ object ShadePagesHost {
         root = view
         view.repeatWhenAttached {
             repeatOnLifecycle(Lifecycle.State.CREATED) {
-                StyleCache.state.collect { value ->
-                    if (touching) pendingStyle = value else {
-                        style = value
-                        refresh()
+                launch {
+                    StyleCache.state.collect { value ->
+                        if (touching) pendingStyle = value else {
+                            style = value
+                            refresh()
+                        }
                     }
+                }
+                launch {
+                    ShadeClockCache.state.collect { header?.updateText(it) }
                 }
             }
         }
@@ -86,6 +157,8 @@ object ShadePagesHost {
                 restoreAccessibility()
                 tabs?.let { view.removeView(it) }
                 tabs = null
+                removeDecoration(view)
+                updateHeaderMotion()
                 touching = false
                 pendingStyle = null
             }
@@ -130,14 +203,16 @@ object ShadePagesHost {
     }
 
     @JvmStatic fun hideInWindow(child: View): Boolean =
-        switches() && child.display?.displayId == 0 && child.id == R.id.shared_notification_container
+        active && child.display?.displayId == 0 && (child.id == R.id.scrim_behind ||
+            child.id == R.id.scrim_notifications ||
+            (quickSettings && child.id == R.id.shared_notification_container))
 
     @JvmStatic fun hideInQsContainer(child: View): Boolean =
         notifications() && child.display?.displayId == 0 && child.id == R.id.qs_frame
 
     private fun refresh() {
         val view = root ?: return
-        ready = style.enabled && style.statusIcons.size == 23 && style.statusFont != null &&
+        ready = style.enabled && style.shade != null && style.statusIcons.size == 23 && style.statusFont != null &&
             style.lightIconColor != null && style.darkIconColor != null && compatible &&
             view.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT &&
             view.resources.configuration.smallestScreenWidthDp < 600
@@ -150,6 +225,7 @@ object ShadePagesHost {
             tabs?.let { view.removeView(it) }
             tabs = null
             tabsStyle = null
+            removeDecoration(view)
             reserveContent(0)
             restoreAccessibility()
         } else {
@@ -158,19 +234,49 @@ object ShadePagesHost {
             if (rebuild) {
                 tabs?.let { view.removeView(it) }
                 tabs = null
+                removeDecoration(view)
             }
             if (tabs == null) {
-                val scale = style.statusBarHeightPx / 120f
-                val bar = ShadePageTabs(view.context, scale, style.statusFont)
+                val shade = checkNotNull(style.shade)
+                val scale = shade.scale
+                val background = ShadeBackdrop(view.context, shade).apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    addView(View(context).apply {
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                    }, FrameLayout.LayoutParams(-1, headerTop))
+                }
+                val panel = view.findViewById<View>(R.id.notification_panel)
+                view.addView(background, view.indexOfChild(panel).coerceAtLeast(0),
+                    FrameLayout.LayoutParams(-1, -1))
+                backdrop = background
+                val top = ShadeHeader(view.context, shade)
+                top.updateText(ShadeClockCache.state.value)
+                top.onSearch = { pendingEntry("搜索", "Search") }
+                top.onWeather = { pendingEntry("天气", "Weather") }
+                top.onClockLongPress = { launchClock?.run() }
+                view.addView(top, FrameLayout.LayoutParams(-1, (200 * scale).roundToInt()).apply {
+                    topMargin = headerTop
+                })
+                header = top
+                val close = View(view.context).apply {
+                    this.background = shade.artwork.getValue("system.shade.footer.background")
+                        .newDrawable(resources).mutate()
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                view.addView(close, FrameLayout.LayoutParams(-1, (217.5f * scale).roundToInt(),
+                    Gravity.BOTTOM).apply { bottomMargin = -(37.5f * scale).roundToInt() })
+                footer = close
+                val bar = ShadePageTabs(view.context, shade)
                 val bottom = view.rootWindowInsets?.getInsets(WindowInsets.Type.navigationBars())?.bottom ?: 0
                 view.addView(bar, FrameLayout.LayoutParams(-1, (75 * scale).toInt(), Gravity.BOTTOM).apply {
                     leftMargin = (30 * scale).toInt()
                     rightMargin = leftMargin
-                    bottomMargin = bottom + (30 * scale).toInt()
+                    bottomMargin = maxOf(bottom, (75 * scale).roundToInt())
                 })
                 tabs = bar
                 tabsStyle = style
-                reserveContent((105 * scale).toInt())
+                notifyNative()
+                reserveContent((180 * scale).roundToInt())
                 bar.onPageSelected = { qs ->
                     view.post {
                         if (active && quickSettings != qs) {
@@ -181,15 +287,26 @@ object ShadePagesHost {
                     }
                 }
             }
+            backdrop?.expansion = fraction
+            footer?.alpha = fraction
+            footer?.translationY = view.height * (1f - fraction)
             tabs?.alpha = fraction
             tabs?.translationY = view.height * (1f - fraction)
             if (changed || rebuild) applyPages()
         }
-        if (changed) {
+        updateHeaderMotion()
+        if (changed || (active && tabsStyle !== style)) {
             view.invalidate()
             view.findViewById<View>(R.id.notification_container_parent)?.invalidate()
             notifyNative()
         }
+    }
+
+    private fun pendingEntry(chinese: String, english: String) {
+        val context = root?.context ?: return
+        val text = if (context.resources.configuration.locales[0].language == "zh")
+            "$chinese：待实现" else "$english: not implemented yet"
+        android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun reserveContent(inset: Int) {
@@ -213,6 +330,7 @@ object ShadePagesHost {
     private fun applyPages() {
         val view = root ?: return
         tabs?.select(quickSettings)
+        updateHeaderMotion()
         accessibility(view.findViewById(R.id.shared_notification_container), quickSettings)
         accessibility(view.findViewById(R.id.qs_frame), !quickSettings)
         view.invalidate()
@@ -238,6 +356,8 @@ object ShadePagesHost {
         root?.post {
             updatePosted = false
             nativeUpdate?.accept(active, quickSettings)
+            refreshNativeHeader?.run()
+            updateHeaderMotion()
         }
     }
 }

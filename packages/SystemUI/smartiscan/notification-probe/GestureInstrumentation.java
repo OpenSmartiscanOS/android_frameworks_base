@@ -19,6 +19,9 @@ public class GestureInstrumentation extends Instrumentation {
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
+            // Connect before constructing timestamped input. A cold UiAutomation connection
+            // can exceed the native status-bar long-press timeout.
+            getUiAutomation();
             int width = getTargetContext().getResources().getDisplayMetrics().widthPixels;
             int height = getTargetContext().getResources().getDisplayMetrics().heightPixels;
             String gesture = options.getString("gesture", "two-finger");

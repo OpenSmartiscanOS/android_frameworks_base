@@ -16,6 +16,8 @@
 
 package com.android.systemui.shade
 
+import org.smartiscan.systemui.adapter.ShadePagesHost
+
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.annotation.IdRes
@@ -239,7 +241,7 @@ constructor(
     var shadeExpandedFraction = -1f
         set(value) {
             if (qsVisible && field != value) {
-                header.alpha = ShadeInterpolation.getContentAlpha(value)
+                ShadePagesHost.headerAlpha(header, ShadeInterpolation.getContentAlpha(value))
                 field = value
                 updateIgnoredSlots()
             }
@@ -366,6 +368,8 @@ constructor(
         }
 
     override fun onInit() {
+        ShadePagesHost.bindHeader(header,
+            Runnable { updatePosition(); updateScrollY(); updateColors() }, Runnable { launchClockActivity() })
         variableDateViewControllerFactory.create(date as VariableDateView).init()
 
         val fgColor = getFgColor()
@@ -418,12 +422,12 @@ constructor(
             android.graphics.Color.BLACK
         }
 
-    private fun getFgColor() =
+    private fun getFgColor() = ShadePagesHost.headerForeground(
         if (notificationShadeBlur()) {
             header.context.getColor(R.color.shade_header_text_color)
         } else {
             android.graphics.Color.WHITE
-        }
+        })
 
     private fun createBatteryComposeView(): ComposeView {
         return if (RudimentaryBattery.isEnabled) {
@@ -558,6 +562,11 @@ constructor(
             getBgColor(),
         )
         iconManager.setTint(getFgColor(), getBgColor())
+        clock.setTextColor(getFgColor())
+        date.setTextColor(getFgColor())
+        if (!NewStatusBarIcons.isEnabled) {
+            batteryIcon.updateColors(getFgColor(), getBgColor(), getFgColor())
+        }
     }
 
     private fun updateCarrierGroupPadding() {
@@ -619,7 +628,7 @@ constructor(
 
     private fun updateScrollY() {
         if (!largeScreenActive) {
-            header.scrollY = qsScrollY
+            header.scrollY = ShadePagesHost.headerScrollY(qsScrollY)
         }
     }
 
@@ -679,7 +688,7 @@ constructor(
     private fun updatePosition() {
         if (!largeScreenActive && visible) {
             logInstantEvent("updatePosition: $qsExpandedFraction")
-            header.progress = qsExpandedFraction
+            header.progress = ShadePagesHost.headerProgress(qsExpandedFraction)
             updateBatteryMode()
         }
     }
