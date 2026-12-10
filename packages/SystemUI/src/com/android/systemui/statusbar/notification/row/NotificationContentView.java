@@ -897,7 +897,8 @@ public class NotificationContentView extends FrameLayout implements Notification
     }
 
     public int getMinHeight(boolean likeGroupExpanded) {
-        if (likeGroupExpanded || !mIsChildInGroup || isParentGroupExpanded()) {
+        if (likeGroupExpanded || !mIsChildInGroup || isParentGroupExpanded()
+                || org.smartiscan.systemui.adapter.SmartiscanGroup.active()) { // Smartiscan: A11 group children are full cards
             return mContractedChild != null
                     ? getViewHeight(VISIBLE_TYPE_CONTRACTED) : mMinContractedHeight;
         } else {
@@ -1259,7 +1260,7 @@ public class NotificationContentView extends FrameLayout implements Notification
     }
 
     private boolean shouldShowSingleLineView() {
-        return mIsChildInGroup && !isParentGroupExpanded();
+        return mIsChildInGroup && !isParentGroupExpanded() && !org.smartiscan.systemui.adapter.SmartiscanGroup.active(); // Smartiscan
     }
 
     /**

@@ -308,12 +308,12 @@ class StyleRuntime @Inject constructor(
 
     /** A11 notification card colours (system.notification.*) and the theme fonts; all needed, else native. */
     private fun loadNotification(manager: ThemeManager): org.smartiscan.systemui.NotificationStyle? {
-        val keys = listOf("title", "time", "text", "action", "icon.tint", "icon.circle", "icon.stroke", "card", "divider")
+        val keys = listOf("title", "time", "text", "action", "icon.tint", "icon.circle", "icon.stroke", "card", "divider", "stack")
         val c = keys.map { manager.getColor("system.notification.$it.color", 0) }
         if (c.any { it == 0 }) return null
         if (manager.getFont("font.ui.regular", 400) == null) return null
         return org.smartiscan.systemui.NotificationStyle(Design.scale(context), Fonts.typeface(context, 400),
-            Fonts.typeface(context, Fonts.WEIGHT_BOLD), c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
+            Fonts.typeface(context, Fonts.WEIGHT_BOLD), c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9])
     }
 
     private fun loadShade(manager: ThemeManager): ShadeStyle? {

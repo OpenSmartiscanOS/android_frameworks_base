@@ -34,6 +34,7 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.NotificationHeaderView;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RemoteViews;
@@ -220,6 +221,14 @@ public class NotificationChildrenContainer extends ViewGroup
                 com.android.internal.R.dimen.notification_content_margin)
                 - getCollapsedHeaderMargin();
         mHybridGroupManager.initDimens();
+        if (org.smartiscan.systemui.adapter.SmartiscanGroup.active()) { // Smartiscan: A11 groups (stacked cards, no header) (P1.3)
+            mChildPadding = org.smartiscan.systemui.adapter.SmartiscanGroup.childPadding(mChildPadding);
+            mDividerHeight = org.smartiscan.systemui.adapter.SmartiscanGroup.gap(mDividerHeight);
+            mCollapsedHeaderMargin = org.smartiscan.systemui.adapter.SmartiscanGroup.headerMargin(mCollapsedHeaderMargin);
+            mHeaderHeight = org.smartiscan.systemui.adapter.SmartiscanGroup.headerHeight(mHeaderHeight);
+            mAdditionalExpandedHeaderMargin = org.smartiscan.systemui.adapter.SmartiscanGroup.extraExpandedHeader(mAdditionalExpandedHeaderMargin);
+            mCollapsedBottomPadding = org.smartiscan.systemui.adapter.SmartiscanGroup.collapsedBottom((int) mCollapsedBottomPadding);
+        }
         mMinSingleLineHeight = getResources().getDimensionPixelSize(
                 R.dimen.conversation_single_line_face_pile_size);
         if (mBundleHeaderView != null) {
@@ -236,6 +245,19 @@ public class NotificationChildrenContainer extends ViewGroup
     @Override
     public int getClipHeight() {
         return Math.max(mActualHeight - mClipBottomAmount, 0);
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        // Smartiscan: a tap on a collapsed A11 group expands it (P1.3)
+        if (org.smartiscan.systemui.adapter.SmartiscanGroup.interceptTap(ev, mChildrenExpanded)) return true;
+        return super.onInterceptTouchEvent(ev);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent ev) {
+        if (org.smartiscan.systemui.adapter.SmartiscanGroup.touch(this, ev, mChildrenExpanded, mContainingNotification)) return true;
+        return super.onTouchEvent(ev);
     }
 
     @Override
@@ -268,6 +290,7 @@ public class NotificationChildrenContainer extends ViewGroup
             mBundleHeaderView.layout(0, 0, mBundleHeaderView.getMeasuredWidth(),
                     mBundleHeaderView.getMeasuredHeight());
         }
+        org.smartiscan.systemui.adapter.SmartiscanGroup.layout(this); // Smartiscan (P1.3)
     }
 
     @Override
@@ -995,6 +1018,7 @@ public class NotificationChildrenContainer extends ViewGroup
                 mExpandButtonViewState.setYTranslation(expandButtonTranslation);
             }
         }
+        org.smartiscan.systemui.adapter.SmartiscanGroup.onState(this, mAttachedChildren, mChildrenExpanded); // Smartiscan (P1.3)
     }
 
     /**
@@ -1062,7 +1086,7 @@ public class NotificationChildrenContainer extends ViewGroup
                     && getContainingNotification().getEntryAdapter().isBundled()) {
                 return NUMBER_OF_CHILDREN_WHEN_COLLAPSED_BUNDLED;
             }
-            return NUMBER_OF_CHILDREN_WHEN_COLLAPSED;
+            return org.smartiscan.systemui.adapter.SmartiscanGroup.collapsedChildren(NUMBER_OF_CHILDREN_WHEN_COLLAPSED);
         }
     }
 
@@ -1177,6 +1201,10 @@ public class NotificationChildrenContainer extends ViewGroup
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+        if (org.smartiscan.systemui.adapter.SmartiscanGroup.active() && (child == mGroupHeader || child == mMinimizedGroupHeader
+                || child == mOverflowNumber || mDividers.contains(child))) {
+            return false; // Smartiscan: A11 groups have no header, overflow or dividers (P1.3)
+        }
         boolean isCanvasChanged = false;
 
         Path clipPath = mChildClipPath;

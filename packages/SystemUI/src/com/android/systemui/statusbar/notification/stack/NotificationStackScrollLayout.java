@@ -6535,6 +6535,10 @@ public class NotificationStackScrollLayout
     public void setRoundedClippingBounds(int left, int top, int right, int bottom, int topRadius,
                                          int bottomRadius) {
         SceneContainerFlag.assertInLegacyMode();
+        if (org.smartiscan.systemui.adapter.NotificationGeometry.active()) {
+            topRadius = 0; // Smartiscan: A11 does not round the stack, every card is rounded (P1.3)
+            bottomRadius = 0;
+        }
         if (mRoundedRectClippingLeft == left && mRoundedRectClippingRight == right
                 && mRoundedRectClippingBottom == bottom && mRoundedRectClippingTop == top
                 && mRoundedClipCornerRadii[0] == topRadius

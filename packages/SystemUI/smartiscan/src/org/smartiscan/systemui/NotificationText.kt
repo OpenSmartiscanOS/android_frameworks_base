@@ -38,4 +38,6 @@ data class NotificationStyle(
     val iconStroke: Int,
     val cardColor: Int,
     val dividerColor: Int,
+    /** The cards stacked behind a collapsed group (measured on the A11 reference: 240 grey). */
+    val stackColor: Int,
 )

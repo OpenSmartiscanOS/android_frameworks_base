@@ -1656,6 +1656,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         super.onDensityOrFontScaleChanged();
         initDimens();
         updateMaxRadius(); // Smartiscan: card radius follows the A11 style (P1.3)
+        updateBackground();
         initBackground();
         reInflateViews();
         if (mChildrenContainer != null) {
@@ -3428,6 +3429,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         updateChildrenAppearance();
         updateChildrenVisibility();
         applyChildrenRoundness();
+        updateBackground(); // Smartiscan: an A11 group draws its own cards (P1.3)
         if (mIsSummaryWithChildren) {
             Trace.endSection();
         }
@@ -4232,7 +4234,8 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
 
     @Override
     protected boolean hideBackground() {
-        return mShowNoBackground || super.hideBackground();
+        return mShowNoBackground || super.hideBackground()
+                || (mIsSummaryWithChildren && org.smartiscan.systemui.adapter.SmartiscanGroup.active()); // Smartiscan: SmartiscanGroup draws it
     }
 
     public int getPositionOfChild(ExpandableNotificationRow childRow) {
