@@ -330,13 +330,11 @@ public class PhoneStatusBarView extends FrameLayout {
 
     private void updateSystemIconsContainerHeight() {
         View systemIconsContainer = findViewById(R.id.system_icons);
-        ViewGroup.LayoutParams layoutParams = systemIconsContainer.getLayoutParams();
         int newSystemIconsHeight =
                 getResources().getDimensionPixelSize(R.dimen.status_bar_system_icons_height);
-        if (layoutParams.height != newSystemIconsHeight) {
-            layoutParams.height = newSystemIconsHeight;
-            systemIconsContainer.setLayoutParams(layoutParams);
-        }
+        StatusBarGeometry.updateIconHeights(systemIconsContainer, findViewById(R.id.statusIcons),
+                newSystemIconsHeight,
+                getDisplay() == null ? Surface.ROTATION_0 : getDisplay().getRotation());
     }
 
     private void updatePaddings() {
