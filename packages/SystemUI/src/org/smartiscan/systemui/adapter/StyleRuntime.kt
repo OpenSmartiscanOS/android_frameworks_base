@@ -36,6 +36,11 @@ data class StyleSnapshot(
     val generation: Long = -1,
     val battery: Map<String, Drawable.ConstantState> = emptyMap(),
     val toast: ToastStyle? = null,
+    val statusIcons: Map<String, Drawable.ConstantState> = emptyMap(),
+    val statusFont: android.graphics.Typeface? = null,
+    val clockTextPx: Float = 0f,
+    val statusBarHeightPx: Int = 0,
+    val statusBarContentEndPx: Int = 0,
     val powerSaveColor: Int? = null,
     val lightIconColor: Int? = null,
     val darkIconColor: Int? = null,
@@ -76,6 +81,7 @@ class StyleRuntime @Inject constructor(
         override fun onUserChanging(newUser: Int, userContext: Context) {
             request.incrementAndGet()
             StyleCache.mutable.value = StyleSnapshot()
+            StatusBarGeometry.publish(StyleCache.mutable.value)
         }
     }
     private val batteryReceiver = object : BroadcastReceiver() {
@@ -138,6 +144,20 @@ class StyleRuntime @Inject constructor(
                     val key = "system.statusbar.battery.$suffix"
                     manager.getDrawable(key)?.constantState?.let { art[key] = it }
                 }
+                val statusIcons = mutableMapOf<String, Drawable.ConstantState>()
+                for ((kind, max) in listOf("wifi" to 4, "mobile" to 5)) {
+                    for (family in listOf("validated", "unvalidated")) {
+                        for (level in 0..max) {
+                            val key = "system.statusbar." + kind + "." + family + ".level_" + level
+                            manager.getDrawable(key)?.constantState?.let { statusIcons[key] = it }
+                        }
+                    }
+                }
+                val disconnected = "system.statusbar.wifi.disconnected"
+                manager.getDrawable(disconnected)?.constantState?.let { statusIcons[disconnected] = it }
+                // A11 Clock constructor overrides the XML bold with weight 500.
+                val statusFont = if (manager.getFont("font.ui.medium", Fonts.WEIGHT_MEDIUM) != null)
+                    Fonts.typeface(context, Fonts.WEIGHT_MEDIUM) else null
                 val bg = manager.getDrawable("system.toast.background")?.constantState
                 val textColor = manager.getColor("system.toast.text", 0)
                 val toast = if (bg != null && textColor != 0) {
@@ -146,6 +166,12 @@ class StyleRuntime @Inject constructor(
                         Design.px(context, 25f), Design.px(context, 150f))
                 } else null
                 snapshot = snapshot.copy(battery = art.toMap(), toast = toast,
+                    statusIcons = statusIcons.toMap(), statusFont = statusFont,
+                    // A11 values-sw432dp overrides the default 14sp with 32px.
+                    clockTextPx = Design.textPx(context, 32f),
+                    statusBarHeightPx = Design.px(context, 120f),
+                    // A11: irregular_status_bar_margin_right (72) + battery margin (7).
+                    statusBarContentEndPx = Design.px(context, 79f),
                     powerSaveColor = manager.getColor("system.statusbar.battery.power_save.color", 0)
                         .takeIf { it != 0 },
                     lightIconColor = manager.getColor("system.statusbar.icon.on_dark", 0).takeIf { it != 0 },
@@ -159,6 +185,7 @@ class StyleRuntime @Inject constructor(
             mainExecutor.execute {
                 if (ticket == request.get() && userId == userTracker.userId) {
                     StyleCache.mutable.value = ready
+                    StatusBarGeometry.publish(ready)
                 }
             }
             if (current == null) {
@@ -172,6 +199,8 @@ class StyleRuntime @Inject constructor(
         val s = StyleCache.state.value
         pw.println("user=" + s.userId + " enabled=" + s.enabled + " theme=" + s.themeId)
         pw.println("generation=" + s.generation + " batteryKeys=" + s.battery.size +
-            " toastReady=" + (s.toast != null))
+            " toastReady=" + (s.toast != null) + " statusIcons=" + s.statusIcons.size)
+        pw.println("clockTextPx=" + s.clockTextPx + " clockWeight=" + s.statusFont?.weight +
+            " statusBarHeightPx=" + s.statusBarHeightPx + " contentEndPx=" + s.statusBarContentEndPx)
     }
 }

@@ -29,6 +29,7 @@ import android.view.DisplayCutout
 import android.view.Surface
 import androidx.annotation.VisibleForTesting
 import com.android.app.tracing.traceSection
+import org.smartiscan.systemui.adapter.StatusBarGeometry
 import com.android.internal.policy.SystemBarUtils
 import com.android.systemui.BottomMarginCommand
 import com.android.systemui.Dumpable
@@ -175,6 +176,8 @@ constructor(
     private val dumpableName = TAG + nameSuffix
     private val commandName = StatusBarInsetsCommand.NAME + nameSuffix
 
+    private val styleListener = Runnable { clearCachedInsets() }
+
     init {
         if (!StatusBarConnectedDisplays.isEnabled) {
             // Call start(), since it is not called when the flag is disabled, to keep the old
@@ -185,6 +188,7 @@ constructor(
 
     override fun start() {
         configurationController.addCallback(this)
+        StatusBarGeometry.addListener(styleListener)
         dumpManager.registerNormalDumpable(dumpableName, this)
         commandRegistry.registerCommand(commandName) {
             StatusBarInsetsCommand(
@@ -203,6 +207,7 @@ constructor(
     override fun stop() {
         StatusBarConnectedDisplays.unsafeAssertInNewMode()
         configurationController.removeCallback(this)
+        StatusBarGeometry.removeListener(styleListener)
         dumpManager.unregisterDumpable(dumpableName)
         commandRegistry.unregisterCommand(commandName)
     }
@@ -356,12 +361,18 @@ constructor(
 
         val minLeft: Int
         val minRight: Int
+        val endInset = StatusBarGeometry.contentEnd(
+            max(minDotPadding, roundedCornerPadding),
+            rotatedResources.getDimensionPixelSize(R.dimen.status_bar_padding_end) +
+                rotatedResources.getDimensionPixelSize(R.dimen.status_bar_icons_padding_end),
+            targetRotation,
+        )
         if (configurationController.isLayoutRtl) {
-            minLeft = max(minDotPadding, roundedCornerPadding)
+            minLeft = endInset
             minRight = roundedCornerPadding
         } else {
             minLeft = roundedCornerPadding
-            minRight = max(minDotPadding, roundedCornerPadding)
+            minRight = endInset
         }
 
         val bottomAlignedMargin = getBottomAlignedMargin(targetRotation, rotatedResources)
@@ -373,7 +384,8 @@ constructor(
             targetRotation,
             sysUICutout,
             context.resources.configuration.windowConfiguration.maxBounds,
-            SystemBarUtils.getStatusBarHeightForRotation(context, targetRotation),
+            StatusBarGeometry.height(
+                SystemBarUtils.getStatusBarHeightForRotation(context, targetRotation), targetRotation),
             minLeft,
             minRight,
             configurationController.isLayoutRtl,

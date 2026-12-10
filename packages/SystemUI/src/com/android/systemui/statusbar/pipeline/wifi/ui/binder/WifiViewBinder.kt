@@ -39,6 +39,10 @@ import com.android.systemui.statusbar.pipeline.wifi.ui.model.WifiIcon
 import com.android.systemui.statusbar.pipeline.wifi.ui.viewmodel.LocationBasedWifiViewModel
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import org.smartiscan.systemui.adapter.StatusBarStyles
+import org.smartiscan.systemui.adapter.StatusIconStyle
+import org.smartiscan.systemui.adapter.StyleCache
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -58,6 +62,7 @@ object WifiViewBinder {
     fun bind(view: ViewGroup, viewModel: LocationBasedWifiViewModel): ModernStatusBarViewBinding {
         val groupView = view.requireViewById<ViewGroup>(R.id.wifi_group)
         val iconView = view.requireViewById<ImageView>(R.id.wifi_signal)
+        val iconStyle = StatusIconStyle(iconView)
         val dotView = view.requireViewById<StatusBarIconView>(R.id.status_bar_dot)
         val activityInView = view.requireViewById<ImageView>(R.id.wifi_in)
         val activityOutView = view.requireViewById<ImageView>(R.id.wifi_out)
@@ -99,10 +104,11 @@ object WifiViewBinder {
                 }
 
                 launch {
-                    viewModel.wifiIcon.collect { wifiIcon ->
+                    combine(viewModel.wifiIcon, StyleCache.state) { icon, _ -> icon }.collect { wifiIcon ->
                         view.isVisible = wifiIcon is WifiIcon.Visible
                         if (wifiIcon is WifiIcon.Visible) {
                             IconViewBinder.bind(wifiIcon.icon, iconView)
+                            iconStyle.apply(StatusBarStyles.wifiKey(wifiIcon), iconTint.value)
                         }
                     }
                 }
@@ -110,7 +116,7 @@ object WifiViewBinder {
                 launch {
                     iconTint.collect { tint ->
                         val tintList = ColorStateList.valueOf(tint)
-                        iconView.imageTintList = tintList
+                        iconStyle.tint(tint)
                         activityInView.imageTintList = tintList
                         activityOutView.imageTintList = tintList
                         dotView.setDecorColor(tint)

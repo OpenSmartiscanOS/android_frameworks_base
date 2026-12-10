@@ -124,6 +124,7 @@ constructor(
         val leftClock: Clock = view.requireViewById(R.id.clock)
         val centerClock: Clock = view.findViewById(R.id.clock_center)
         val rightClock: Clock = view.findViewById(R.id.clock_right)
+        org.smartiscan.systemui.adapter.StatusBarStyles.bindClocks(leftClock, centerClock, rightClock)
         val networkTrafficCenterView = view.findViewById<View>(R.id.network_traffic_holder_center)
         val networkTrafficStartView = view.findViewById<View>(R.id.network_traffic_holder_start)
         val notificationIconsArea = view.requireViewById<View>(R.id.notificationIcons)

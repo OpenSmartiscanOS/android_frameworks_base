@@ -48,6 +48,10 @@ import com.android.systemui.statusbar.pipeline.shared.ui.binder.StatusBarViewBin
 import com.android.systemui.statusbar.pipeline.shared.ui.binder.StatusBarViewBinderConstants.ALPHA_INACTIVE
 import com.android.systemui.util.kotlin.pairwiseBy
 import kotlinx.coroutines.awaitCancellation
+import org.smartiscan.systemui.adapter.StatusBarStyles
+import org.smartiscan.systemui.adapter.StatusIconStyle
+import org.smartiscan.systemui.adapter.StyleCache
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -69,6 +73,7 @@ object MobileIconBinder {
         val networkTypeView = view.requireViewById<ImageView>(R.id.mobile_type)
         val networkTypeContainer = view.requireViewById<FrameLayout>(R.id.mobile_type_container)
         val iconView = view.requireViewById<ImageView>(R.id.mobile_signal)
+        val iconStyle = StatusIconStyle(iconView)
         val mobileDrawable = SignalDrawable(view.context)
         val roamingView = view.requireViewById<ImageView>(R.id.mobile_roaming)
         val roamingSpace = view.requireViewById<Space>(R.id.mobile_roaming_space)
@@ -148,6 +153,7 @@ object MobileIconBinder {
                                     }
                                 Pair(shouldRequestLayout, newIcon)
                             }
+                            .combine(StyleCache.state) { pair, _ -> pair }
                             .collect { (shouldRequestLayout, newIcon) ->
                                 if (newIcon is SignalIconModel.Cellular) {
                                     val packedSignalDrawableState = newIcon.toSignalDrawableState()
@@ -174,6 +180,7 @@ object MobileIconBinder {
                                     IconViewBinder.bind(newIcon.icon, iconView)
                                 }
 
+                                iconStyle.apply(StatusBarStyles.mobileKey(newIcon), iconTint.value.tint)
                                 if (shouldRequestLayout) {
                                     iconView.requestLayout()
                                 }
@@ -271,7 +278,7 @@ object MobileIconBinder {
                             val tint = ColorStateList.valueOf(colors.tint)
                             val contrast = ColorStateList.valueOf(colors.contrast)
 
-                            iconView.imageTintList = tint
+                            iconStyle.tint(colors.tint)
 
                             // If the bg is visible, tint it and use the contrast for the fg
                             if (viewModel.networkTypeBackground.value != null) {

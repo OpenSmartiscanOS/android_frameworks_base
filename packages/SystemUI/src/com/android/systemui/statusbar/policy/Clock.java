@@ -392,7 +392,7 @@ public class Clock extends TextView implements
     @Override
     public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
         mNonAdaptedColor = DarkIconDispatcher.getTint(areas, this, tint);
-        setTextColor(mNonAdaptedColor);
+        setTextColor(org.smartiscan.systemui.adapter.StatusBarStyles.clockColor(this, mNonAdaptedColor));
     }
 
     // Update text color based when shade scrim changes color.

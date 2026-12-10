@@ -50,6 +50,7 @@ import android.view.WindowManager;
 import androidx.annotation.NonNull;
 
 import com.android.internal.policy.SystemBarUtils;
+import org.smartiscan.systemui.adapter.StatusBarGeometry;
 import com.android.systemui.animation.ActivityTransitionAnimator;
 import com.android.systemui.animation.DelegateTransitionAnimatorController;
 import com.android.systemui.dagger.qualifiers.Main;
@@ -136,9 +137,11 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         mLaunchAnimationContainer = mStatusBarWindowView.findViewById(
                 R.id.status_bar_launch_animation_container);
         mLpChanged = new WindowManager.LayoutParams();
+        StatusBarGeometry.observe(mStatusBarWindowView, this::refreshStatusBarHeight);
 
         if (mBarHeight < 0) {
-            mBarHeight = SystemBarUtils.getStatusBarHeight(mContext);
+            mBarHeight = StatusBarGeometry.height(SystemBarUtils.getStatusBarHeight(mContext),
+                    mContext.getDisplay().getRotation());
         }
         unfoldTransitionProgressProvider.ifPresent(
                 unfoldProgressProvider -> unfoldProgressProvider.addCallback(
@@ -155,7 +158,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     public void refreshStatusBarHeight() {
         Trace.beginSection("StatusBarWindowController#refreshStatusBarHeight");
         try {
-            int heightFromConfig = SystemBarUtils.getStatusBarHeight(mContext);
+            int heightFromConfig = StatusBarGeometry.height(SystemBarUtils.getStatusBarHeight(mContext),
+                    mContext.getDisplay().getRotation());
 
             if (mBarHeight != heightFromConfig) {
                 mBarHeight = heightFromConfig;
@@ -281,7 +285,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     }
 
     private WindowManager.LayoutParams getBarLayoutParamsForRotation(int rotation) {
-        int height = SystemBarUtils.getStatusBarHeightForRotation(mContext, rotation);
+        int height = StatusBarGeometry.height(
+                SystemBarUtils.getStatusBarHeightForRotation(mContext, rotation), rotation);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 height,
@@ -393,7 +398,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         mLpChanged.height =
                 state.mIsLaunchAnimationRunning ? ViewGroup.LayoutParams.MATCH_PARENT : mBarHeight;
         for (int rot = Surface.ROTATION_0; rot <= Surface.ROTATION_270; rot++) {
-            int height = SystemBarUtils.getStatusBarHeightForRotation(mContext, rot);
+            int height = StatusBarGeometry.height(
+                    SystemBarUtils.getStatusBarHeightForRotation(mContext, rot), rot);
             mLpChanged.paramsForRotation[rot].height =
                     state.mIsLaunchAnimationRunning ? ViewGroup.LayoutParams.MATCH_PARENT : height;
             // The status bar height could change at runtime if one display has a cutout while

@@ -39,6 +39,7 @@ import android.window.DesktopExperienceFlags;
 import androidx.annotation.NonNull;
 
 import com.android.internal.policy.SystemBarUtils;
+import org.smartiscan.systemui.adapter.StatusBarGeometry;
 import com.android.systemui.Gefingerpoken;
 import com.android.systemui.res.R;
 import com.android.systemui.shade.ShadeExpandsOnStatusBarLongPress;
@@ -128,6 +129,11 @@ public class PhoneStatusBarView extends FrameLayout {
     public void onFinishInflate() {
         super.onFinishInflate();
         mCutoutSpace = findViewById(R.id.cutout_space_view);
+        StatusBarGeometry.observe(this, () -> {
+            updateResources();
+            // Apply after all geometry listeners have invalidated their cached content insets.
+            post(this::updateSafeInsets);
+        });
 
         updateResources();
     }
@@ -313,7 +319,9 @@ public class PhoneStatusBarView extends FrameLayout {
         final int waterfallTopInset =
                 mDisplayCutout == null ? 0 : mDisplayCutout.getWaterfallInsets().top;
         ViewGroup.LayoutParams layoutParams = getLayoutParams();
-        mStatusBarHeight = SystemBarUtils.getStatusBarHeight(mContext);
+        mStatusBarHeight = StatusBarGeometry.height(
+                SystemBarUtils.getStatusBarHeight(mContext),
+                getDisplay() == null ? Surface.ROTATION_0 : getDisplay().getRotation());
         layoutParams.height = mStatusBarHeight - waterfallTopInset;
         updateSystemIconsContainerHeight();
         updatePaddings();

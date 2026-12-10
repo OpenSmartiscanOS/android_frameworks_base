@@ -45,6 +45,8 @@ sealed interface WifiIcon : Diffable<WifiIcon> {
     class Visible(
         @DrawableRes val res: Int,
         val contentDescription: ContentDescription.Loaded,
+        val level: Int? = null,
+        val isValidated: Boolean = false,
     ) : WifiIcon {
         val icon = Icon.Resource(res, contentDescription)
 
@@ -135,11 +137,15 @@ sealed interface WifiIcon : Diffable<WifiIcon> {
                 Visible(
                     WifiIcons.WIFI_FULL_ICONS[this.level],
                     ContentDescription.Loaded(levelDesc),
+                    level = this.level,
+                    isValidated = true,
                 )
             } else {
                 Visible(
                     WifiIcons.WIFI_NO_INTERNET_ICONS[this.level],
                     ContentDescription.Loaded("$levelDesc,${context.getString(NO_INTERNET)}"),
+                    level = this.level,
+                    isValidated = false,
                 )
             }
         }
