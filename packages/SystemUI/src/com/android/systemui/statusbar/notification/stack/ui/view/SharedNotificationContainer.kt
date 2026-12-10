@@ -41,6 +41,22 @@ import com.android.systemui.statusbar.notification.stack.ui.viewmodel.SharedNoti
 class SharedNotificationContainer(context: Context, attrs: AttributeSet?) :
     ConstraintLayout(context, attrs) {
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+        !(display?.displayId == 0 && org.smartiscan.systemui.adapter.ShadePagesHost.switches()) &&
+            super.dispatchTouchEvent(event)
+
+    private var nativeBottomMargin = 0
+    private var smartiscanBottomInset = 0
+
+    fun setSmartiscanBottomInset(inset: Int) {
+        if (smartiscanBottomInset == inset) return
+        smartiscanBottomInset = inset
+        val child = findViewById<View>(R.id.notification_stack_scroller) ?: return
+        val params = child.layoutParams as LayoutParams
+        params.bottomMargin = nativeBottomMargin + inset
+        child.layoutParams = params
+    }
+
     private val baseConstraintSet = ConstraintSet()
 
     init {
@@ -64,6 +80,7 @@ class SharedNotificationContainer(context: Context, attrs: AttributeSet?) :
         marginBottom: Int,
         nsslAlpha: Float,
     ) {
+        nativeBottomMargin = marginBottom
         val constraintSet = ConstraintSet()
         constraintSet.clone(baseConstraintSet)
 
@@ -105,7 +122,7 @@ class SharedNotificationContainer(context: Context, attrs: AttributeSet?) :
             setAlpha(nsslId, nsslAlpha)
             connect(nsslId, START, startConstraintId, START, marginStart)
             connect(nsslId, END, endConstraintId, END, marginEnd)
-            connect(nsslId, BOTTOM, PARENT_ID, BOTTOM, marginBottom)
+            connect(nsslId, BOTTOM, PARENT_ID, BOTTOM, marginBottom + smartiscanBottomInset)
             connect(nsslId, TOP, PARENT_ID, TOP, marginTop)
         }
         constraintSet.applyTo(this)

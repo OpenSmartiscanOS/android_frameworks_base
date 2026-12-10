@@ -16,6 +16,8 @@
 
 package com.android.systemui.shade;
 
+import org.smartiscan.systemui.adapter.ShadePagesHost;
+
 import static androidx.constraintlayout.core.widgets.Optimizer.OPTIMIZATION_GRAPH;
 
 import android.app.Fragment;
@@ -166,7 +168,14 @@ public class NotificationsQuickSettingsContainer extends ConstraintLayout
     }
 
     @Override
+    protected boolean drawChild(android.graphics.Canvas canvas, View child, long drawingTime) {
+        return !ShadePagesHost.hideInQsContainer(child) && super.drawChild(canvas, child, drawingTime);
+    }
+
+    @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (getDisplay() != null && getDisplay().getDisplayId() == 0
+                && ShadePagesHost.notifications()) return false;
         return TouchLogger.logDispatchTouch("NotificationsQuickSettingsContainer", ev,
                 super.dispatchTouchEvent(ev));
     }

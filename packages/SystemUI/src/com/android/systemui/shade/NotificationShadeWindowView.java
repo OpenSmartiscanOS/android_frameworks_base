@@ -16,6 +16,8 @@
 
 package com.android.systemui.shade;
 
+import org.smartiscan.systemui.adapter.ShadePagesHost;
+
 import static android.os.Trace.TRACE_TAG_APP;
 import static android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED;
 
@@ -87,6 +89,17 @@ public class NotificationShadeWindowView extends WindowRootView {
     }
 
     @Override
+    protected void onFinishInflate() {
+        super.onFinishInflate();
+        ShadePagesHost.attach(this);
+    }
+
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        return !ShadePagesHost.hideInWindow(child) && super.drawChild(canvas, child, drawingTime);
+    }
+
+    @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         setWillNotDraw(!DEBUG);
@@ -110,6 +123,7 @@ public class NotificationShadeWindowView extends WindowRootView {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        ShadePagesHost.touch(ev, true);
         Boolean result = mInteractionEventHandler.handleDispatchTouchEvent(ev);
 
         result = result != null ? result : super.dispatchTouchEvent(ev);
@@ -117,6 +131,7 @@ public class NotificationShadeWindowView extends WindowRootView {
         TouchLogger.logDispatchTouch(TAG, ev, result);
 
         mInteractionEventHandler.dispatchTouchEventComplete();
+        ShadePagesHost.touch(ev, false);
 
         return result;
     }

@@ -16,6 +16,8 @@
 
 package com.android.systemui.statusbar.notification.stack.ui.viewmodel
 
+import org.smartiscan.systemui.adapter.ShadePagesHost
+
 import android.annotation.SuppressLint
 import android.graphics.RectF
 import com.android.systemui.dagger.qualifiers.Background
@@ -114,7 +116,7 @@ constructor(
         combine(
                 activeNotificationsInteractor.areAnyNotificationsPresent,
                 mediaCarouselInteractor.hasActiveMedia,
-                shadeInteractor.qsExpansion
+                ShadePagesHost.notificationQsExpansion(shadeInteractor.qsExpansion)
                     .map { it >= QS_EXPANSION_THRESHOLD }
                     .distinctUntilChanged(),
                 shadeModeInteractor.shadeMode,
@@ -194,7 +196,7 @@ constructor(
                 activeNotificationsInteractor.areAnyNotificationsPresent,
                 userSetupInteractor.isUserSetUp,
                 notificationStackInteractor.isShowingOnLockscreen,
-                shadeInteractor.isQsFullscreen,
+                ShadePagesHost.notificationQsFullscreen(shadeInteractor.isQsFullscreen),
                 remoteInputInteractor.isRemoteInputActive,
             ) {
                 hasNotifications,
@@ -260,7 +262,7 @@ constructor(
                     activeNotificationsInteractor.areAnyNotificationsPresent,
                     userSetupInteractor.isUserSetUp,
                     notificationStackInteractor.isShowingOnLockscreen,
-                    shadeInteractor.isQsFullscreen,
+                    ShadePagesHost.notificationQsFullscreen(shadeInteractor.isQsFullscreen),
                     remoteInputInteractor.isRemoteInputActive,
                 ) {
                     shadeMode,

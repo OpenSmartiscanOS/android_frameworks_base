@@ -1,0 +1,10 @@
+package { default_applicable_licenses: ["frameworks_base_packages_SystemUI_license"], }
+android_app {
+    name: "SmartiscanNotificationProbe",
+    sdk_version: "current",
+    min_sdk_version: "30",
+    srcs: ["*.java"],
+    resource_dirs: [],
+    certificate: "testkey",
+    system_ext_specific: true,
+}

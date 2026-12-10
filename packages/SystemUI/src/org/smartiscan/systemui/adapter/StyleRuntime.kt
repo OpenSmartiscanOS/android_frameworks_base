@@ -197,6 +197,7 @@ class StyleRuntime @Inject constructor(
     override fun dump(pw: PrintWriter, args: Array<out String>) {
         pw.println("batteryStatus=" + StyleCache.batteryStatus.value)
         val s = StyleCache.state.value
+        ShadePagesHost.dump(pw)
         pw.println("user=" + s.userId + " enabled=" + s.enabled + " theme=" + s.themeId)
         pw.println("generation=" + s.generation + " batteryKeys=" + s.battery.size +
             " toastReady=" + (s.toast != null) + " statusIcons=" + s.statusIcons.size)

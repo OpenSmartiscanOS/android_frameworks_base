@@ -17,6 +17,8 @@
 
 package com.android.systemui.shade;
 
+import org.smartiscan.systemui.adapter.ShadePagesHost;
+
 import static android.view.WindowInsets.Type.ime;
 
 import static com.android.systemui.Flags.qsComposeFragmentEarlyExpansion;
@@ -721,6 +723,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
      */
     @Override
     public boolean shouldQuickSettingsIntercept(float x, float y, float yDiff) {
+        if (ShadePagesHost.isActive()) return false;
         boolean keyguardShowing = mBarState == KEYGUARD;
         if (!isExpansionEnabled() || mCollapsedOnDown || (keyguardShowing
                 && mKeyguardBypassController.getBypassEnabled()) || mSplitShadeEnabled) {
@@ -1114,8 +1117,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         setClippingBounds();
 
         if (!SceneContainerFlag.isEnabled()) {
-            if (mSplitShadeEnabled) {
-                // In split shade we want to pretend that QS are always collapsed so their
+            if (mSplitShadeEnabled || ShadePagesHost.isActive()) {
+                // In split shade or exclusive pages we want to pretend that QS are always collapsed so their
                 // behaviour and interactions don't influence notifications as they do in portrait.
                 // But we want to set 0 explicitly in case we're rotating from non-split shade with
                 // QS expansion of 1.
@@ -1362,7 +1365,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
                         mDisplayRightInset,
                         clipBottom,
                         radius,
-                        qsVisible && !mSplitShadeEnabled,
+                        qsVisible && !mSplitShadeEnabled && !ShadePagesHost.isActive(),
                         mIsFullWidth);
             }
 
@@ -1456,6 +1459,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     public float calculateNotificationsTopPadding(boolean isShadeExpanding,
             int keyguardNotificationStaticPadding, float expandedFraction) {
         SceneContainerFlag.assertInLegacyMode();
+        if (ShadePagesHost.isActive()) return mQuickQsHeaderHeight;
         float topPadding;
         boolean keyguardShowing = mBarState == KEYGUARD;
         if (mSplitShadeEnabled) {
@@ -1682,6 +1686,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     /** handles touches in Qs panel area */
     boolean handleTouch(MotionEvent event, boolean isFullyCollapsed,
             boolean isShadeOrQsHeightAnimationRunning) {
+        if (ShadePagesHost.isActive()) return false;
         if (isSplitShadeAndTouchXOutsideQs(event.getX())) {
             mShadeLog.logMotionEvent(event, "handleQsTouch: touch outside QS");
             return false;
@@ -1848,6 +1853,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
 
     /** intercepts touches on Qs panel area. */
     boolean onIntercept(MotionEvent event) {
+        if (ShadePagesHost.isActive()) return false;
         int pointerIndex = event.findPointerIndex(mTrackingPointer);
         if (pointerIndex < 0) {
             pointerIndex = 0;
@@ -1956,6 +1962,15 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             setExpansionHeight(height);
         }
         flingQs(0 /* vel */, animateAway ? FLING_HIDE : FLING_COLLAPSE);
+    }
+
+    void setSmartiscanPage(boolean expanded) {
+        cancelExpansionAnimation();
+        setTracking(false);
+        mConflictingExpansionGesture = false;
+        setExpandImmediate(false);
+        setOverScrolling(false);
+        setExpansionHeight(expanded ? getMaxExpansionHeight() : getMinExpansionHeight());
     }
 
     private void cancelExpansionAnimation() {
@@ -2418,6 +2433,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             NotificationStackScrollLayout.OnOverscrollTopChangedListener {
         @Override
         public void onOverscrollTopChanged(float amount, boolean isRubberbanded) {
+            if (ShadePagesHost.isActive()) return;
             // When in split shade, overscroll shouldn't carry through to QS
             if (mSplitShadeEnabled) {
                 return;
@@ -2436,6 +2452,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
 
         @Override
         public void flingTopOverscroll(float velocity, boolean open) {
+            if (ShadePagesHost.isActive()) return;
             // in split shade mode we want to expand/collapse QS only when touch happens within QS
             if (isSplitShadeAndTouchXOutsideQs(mInitialTouchX)) {
                 return;

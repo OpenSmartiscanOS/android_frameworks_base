@@ -16,6 +16,8 @@
 
 package com.android.systemui.shade;
 
+import org.smartiscan.systemui.adapter.ShadePagesHost;
+
 import static android.view.View.INVISIBLE;
 import static android.view.View.VISIBLE;
 
@@ -921,6 +923,11 @@ public final class NotificationPanelViewController implements
         mNotificationStackScrollLayoutController.setOnEmptySpaceClickListener(
                 mOnEmptySpaceClickListener);
         mQsController.init();
+        ShadePagesHost.bindNative((active, qs) -> {
+            if (active) mQsController.setSmartiscanPage(qs);
+            mQsController.updateExpansion();
+            requestScrollerTopPaddingUpdate();
+        });
         mShadeHeadsUpTracker.addTrackingHeadsUpListener(
                 mNotificationStackScrollLayoutController::setTrackingHeadsUp);
         mWakeUpCoordinator.setStackScroller(mNotificationStackScrollLayoutController);
@@ -1026,6 +1033,7 @@ public final class NotificationPanelViewController implements
     }
 
     private void handleBouncerShowingChanged(Boolean isBouncerShowing) {
+        updateSmartiscanShadeState();
         if (!com.android.systemui.Flags.bouncerUiRevamp()) return;
         boolean statusBarStateIsNotKeyguard = mStatusBarStateController.getState() != KEYGUARD;
         boolean qsExpanded = mShadeRepository.getLegacyIsQsExpanded().getValue();
@@ -1061,6 +1069,7 @@ public final class NotificationPanelViewController implements
                     mSplitShadeStateController.shouldUseSplitNotificationShade(mResources);
             final boolean splitShadeChanged = mSplitShadeEnabled != newSplitShadeEnabled;
             mSplitShadeEnabled = newSplitShadeEnabled;
+            updateSmartiscanShadeState();
             mQsController.updateResources();
             mNotificationsQSContainerController.updateResources();
             updateKeyguardStatusViewAlignment();
@@ -1555,6 +1564,7 @@ public final class NotificationPanelViewController implements
     }
 
     private boolean isInContentBounds(float x, float y) {
+        if (ShadePagesHost.switches()) return false;
         float stackScrollerX = mNotificationStackScrollLayoutController.getX();
         return !mNotificationStackScrollLayoutController
                 .isBelowLastNotification(x - stackScrollerX, y)
@@ -1845,6 +1855,7 @@ public final class NotificationPanelViewController implements
 
     @VisibleForTesting
     boolean canCollapsePanelOnTouch() {
+        if (ShadePagesHost.switches()) return true;
         if (!mQsController.getExpanded() && mBarState == KEYGUARD) {
             return true;
         }
@@ -1857,6 +1868,7 @@ public final class NotificationPanelViewController implements
     }
 
     int getMaxPanelHeight() {
+        if (ShadePagesHost.isReady() && mView.getHeight() > 0) return mView.getHeight();
         int min = mStatusBarMinHeight;
         if (!(mBarState == KEYGUARD)
                 && mNotificationStackScrollLayoutController.getNotGoneChildCount() == 0) {
@@ -1919,7 +1931,8 @@ public final class NotificationPanelViewController implements
         boolean qsShouldExpandWithHeadsUp = !mSplitShadeEnabled
                 || (!mHeadsUpManager.isTrackingHeadsUp().getValue()
                 || expandedHeight > mHeadsUpStartHeight);
-        if (goingBetweenClosedShadeAndExpandedQs && qsShouldExpandWithHeadsUp) {
+        if (!ShadePagesHost.isActive()
+                && goingBetweenClosedShadeAndExpandedQs && qsShouldExpandWithHeadsUp) {
             float qsExpansionFraction;
             if (mSplitShadeEnabled) {
                 qsExpansionFraction = 1;
@@ -2452,6 +2465,7 @@ public final class NotificationPanelViewController implements
         if (dozing == mDozing) return;
         mView.setDozing(dozing);
         mDozing = dozing;
+        updateSmartiscanShadeState();
         // TODO (b/) make listeners for this
         mNotificationStackScrollLayoutController.setDozing(mDozing, animate);
         mKeyguardInteractor.setAnimateDozingTransitions(animate);
@@ -2737,6 +2751,7 @@ public final class NotificationPanelViewController implements
         setHeadsUpManager(headsUpManager);
         // TODO(b/254859580): this can be injected.
         mCentralSurfaces = centralSurfaces;
+        updateSmartiscanShadeState();
 
         mGestureRecorder = recorder;
         mHideExpandedRunnable = hideExpandedRunnable;
@@ -3133,6 +3148,14 @@ public final class NotificationPanelViewController implements
         setExpandedHeight(currentMaxPanelHeight);
     }
 
+    private void updateSmartiscanShadeState() {
+        ShadePagesHost.panel(mExpandedFraction, mCentralSurfaces != null
+                && mView.getDisplay() != null && mView.getDisplay().getDisplayId() == 0
+                && mBarState == SHADE && !mSplitShadeEnabled && !mDozing
+                && !mHeadsUpManager.hasPinnedHeadsUp() && !mCentralSurfaces.isBouncerShowing(),
+                hasVisibleNotifications());
+    }
+
     private void setExpandedHeightInternal(float h) {
         if (isNaN(h)) {
             Log.wtf(TAG, "ExpandedHeight set to NaN");
@@ -3158,6 +3181,7 @@ public final class NotificationPanelViewController implements
             if (mExpandedFraction > 0f && mExpectingSynthesizedDown) {
                 mExpectingSynthesizedDown = false;
             }
+            updateSmartiscanShadeState();
             mShadeRepository.setLegacyShadeExpansion(mExpandedFraction);
             mQsController.setShadeExpansion(mExpandedHeight, mExpandedFraction);
             mExpansionDragDownAmountPx = h;
@@ -3363,11 +3387,13 @@ public final class NotificationPanelViewController implements
 
     @Override
     public boolean handleExternalTouch(MotionEvent event) {
+        ShadePagesHost.touch(event, true);
         try {
             mUseExternalTouch = true;
             return mTouchHandler.onTouchEvent(event);
         } finally {
             mUseExternalTouch = false;
+            ShadePagesHost.touch(event, false);
         }
     }
 
@@ -3524,6 +3550,7 @@ public final class NotificationPanelViewController implements
     private final class ShadeHeadsUpChangedListener implements OnHeadsUpChangedListener {
         @Override
         public void onHeadsUpPinnedModeChanged(final boolean inPinnedMode) {
+            updateSmartiscanShadeState();
             if (inPinnedMode) {
                 mHeadsUpExistenceChangedRunnable.run();
             } else {
@@ -3595,6 +3622,7 @@ public final class NotificationPanelViewController implements
 
             // TODO: maybe add a listener for barstate
             mBarState = statusBarState;
+            updateSmartiscanShadeState();
             mQsController.setBarState(statusBarState);
 
             boolean fromShadeToKeyguard = statusBarState == KEYGUARD
