@@ -16,6 +16,11 @@
 
 package com.android.systemui.qs.composefragment
 
+import org.smartiscan.systemui.adapter.QsTilesBridge
+import com.android.systemui.qs.QSHost
+import com.android.systemui.settings.brightness.BrightnessController
+import com.android.systemui.plugins.ActivityStarter
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
@@ -187,6 +192,9 @@ import lineageos.providers.LineageSettings
 class QSFragmentCompose
 @Inject
 constructor(
+    private val smartiscanQsHost: QSHost,
+    private val smartiscanBrightnessFactory: BrightnessController.Factory,
+    private val smartiscanActivityStarter: ActivityStarter,
     private val qsFragmentComposeViewModelFactory: QSFragmentComposeViewModel.Factory,
     @QSFragmentComposeClippingTableLog private val qsClippingTableLogBuffer: TableLogBuffer,
     private val dumpManager: DumpManager,
@@ -194,6 +202,14 @@ constructor(
     private val mediaLogger: MediaViewLogger,
     @ShadeDisplayAware private val configurationController: ConfigurationController,
 ) : LifecycleFragment(), QS, Dumpable {
+
+    private var smartiscanTiles: QsTilesBridge? = null
+
+    override fun onDestroyView() {
+        smartiscanTiles?.dispose()
+        smartiscanTiles = null
+        super.onDestroyView()
+    }
 
     private val scrollListener = MutableStateFlow<QS.ScrollListener?>(null)
     private val collapsedMediaVisibilityChangedListener =
@@ -251,11 +267,13 @@ constructor(
         val canScrollQs =
             object : CanScrollQs {
                 override fun forward(): Boolean {
+                    smartiscanTiles?.takeIf { it.active() }?.let { return it.canScroll(1) }
                     return (scrollState.canScrollForward && viewModel.isQsFullyExpanded) ||
                         isCustomizing
                 }
 
                 override fun backward(): Boolean {
+                    smartiscanTiles?.takeIf { it.active() }?.let { return it.canScroll(-1) }
                     return (scrollState.canScrollBackward && viewModel.isQsFullyExpanded) ||
                         isCustomizing
                 }
@@ -280,6 +298,8 @@ constructor(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT,
         )
+        smartiscanTiles = QsTilesBridge(frame, composeView, smartiscanQsHost,
+            smartiscanBrightnessFactory, smartiscanActivityStarter)
         return frame
     }
 

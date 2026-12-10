@@ -436,7 +436,8 @@ constructor(
                     PlatformTheme {
                         id = R.id.battery_meter_composable_view
                         val showBatteryEstimate by showBatteryEstimate.collectAsStateWithLifecycle()
-                        val dark = isSystemInDarkTheme()
+                        val pages by ShadePagesHost.mountedState.collectAsStateWithLifecycle()
+                        val dark = isSystemInDarkTheme() || pages
                         BatteryWithChargeStatus(
                             modifier = Modifier.wrapContentSize(),
                             viewModelFactory = tandemBatteryViewModelFactory,
@@ -454,7 +455,8 @@ constructor(
                     PlatformTheme {
                         id = R.id.battery_meter_composable_view
                         val showBatteryEstimate by showBatteryEstimate.collectAsStateWithLifecycle()
-                        val dark = isSystemInDarkTheme()
+                        val pages by ShadePagesHost.mountedState.collectAsStateWithLifecycle()
+                        val dark = isSystemInDarkTheme() || pages
                         val viewModel =
                             rememberViewModel(traceName = "UnifiedBattery") {
                                 unifiedBatteryViewModelFactory.create()
@@ -562,8 +564,10 @@ constructor(
             getBgColor(),
         )
         iconManager.setTint(getFgColor(), getBgColor())
-        clock.setTextColor(getFgColor())
-        date.setTextColor(getFgColor())
+        if (ShadePagesHost.isActive()) {
+            clock.setTextColor(getFgColor())
+            date.setTextColor(getFgColor())
+        }
         if (!NewStatusBarIcons.isEnabled) {
             batteryIcon.updateColors(getFgColor(), getBgColor(), getFgColor())
         }

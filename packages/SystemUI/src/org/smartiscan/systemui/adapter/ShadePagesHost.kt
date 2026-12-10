@@ -11,6 +11,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.res.R
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import java.util.function.BiConsumer
@@ -33,6 +34,7 @@ object ShadePagesHost {
     private var backdrop: ShadeBackdrop? = null
     private var footer: View? = null
     private var nativeHeader: View? = null
+    private var nativeHeaderRowHeight = 0
     private var nativeHeaderAlpha = 1f
     private var refreshNativeHeader: Runnable? = null
     private var launchClock: Runnable? = null
@@ -48,6 +50,9 @@ object ShadePagesHost {
     private var fraction = 0f
     private var compatible = false
     private val mounted = MutableStateFlow(false)
+    val mountedState = mounted.asStateFlow()
+    private val publishedStyle = MutableStateFlow(StyleSnapshot())
+    val presentation = publishedStyle.asStateFlow()
     private var ready = false
     private var active = false
     private var tabsStyle: StyleSnapshot? = null
@@ -86,6 +91,13 @@ object ShadePagesHost {
     fun bindHeader(view: View, refresh: Runnable, clock: Runnable) {
         if (view.context.display?.displayId != 0) return
         nativeHeader = view
+        view.findViewById<View>(R.id.clock)?.let { clock ->
+            nativeHeaderRowHeight = clock.height
+            clock.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+                nativeHeaderRowHeight = bottom - top
+                updateHeaderMotion()
+            }
+        }
         refreshNativeHeader = refresh
         launchClock = clock
     }
@@ -107,7 +119,7 @@ object ShadePagesHost {
         header?.translationY = offset
         header?.alpha = opacity
         nativeHeader?.let {
-            it.translationY = if (active) offset else 0f
+            it.translationY = if (active) offset + (if (nativeHeaderRowHeight > 0) (headerTop - nativeHeaderRowHeight).coerceAtLeast(0) / 2f else 0f) else 0f
             it.alpha = if (active) opacity else nativeHeaderAlpha
         }
     }
@@ -212,7 +224,8 @@ object ShadePagesHost {
 
     private fun refresh() {
         val view = root ?: return
-        ready = style.enabled && style.shade != null && style.statusIcons.size == 23 && style.statusFont != null &&
+        publishedStyle.value = style
+        ready = style.enabled && style.shade != null && style.qs != null && style.statusIcons.size == 23 && style.statusFont != null &&
             style.lightIconColor != null && style.darkIconColor != null && compatible &&
             view.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT &&
             view.resources.configuration.smallestScreenWidthDp < 600
@@ -271,7 +284,7 @@ object ShadePagesHost {
                 view.addView(bar, FrameLayout.LayoutParams(-1, (75 * scale).toInt(), Gravity.BOTTOM).apply {
                     leftMargin = (30 * scale).toInt()
                     rightMargin = leftMargin
-                    bottomMargin = maxOf(bottom, (75 * scale).roundToInt())
+                    bottomMargin = maxOf(bottom, (73 * scale).roundToInt())
                 })
                 tabs = bar
                 tabsStyle = style

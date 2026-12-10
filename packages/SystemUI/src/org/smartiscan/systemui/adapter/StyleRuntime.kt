@@ -28,6 +28,7 @@ import org.smartiscan.ui.Design
 import org.smartiscan.ui.Fonts
 import org.smartiscan.systemui.ToastStyle
 import org.smartiscan.systemui.ShadeStyle
+import org.smartiscan.systemui.QsStyle
 
 /** Immutable publication; UI consumes only memory, never ThemeManager or Settings. */
 data class StyleSnapshot(
@@ -38,6 +39,8 @@ data class StyleSnapshot(
     val battery: Map<String, Drawable.ConstantState> = emptyMap(),
     val toast: ToastStyle? = null,
     val shade: ShadeStyle? = null,
+    val qs: QsStyle? = null,
+    val qsLayout: List<String> = emptyList(),
     val statusIcons: Map<String, Drawable.ConstantState> = emptyMap(),
     val statusFont: android.graphics.Typeface? = null,
     val clockTextPx: Float = 0f,
@@ -171,6 +174,8 @@ class StyleRuntime @Inject constructor(
                 resolver = userResolver
                 userResolver.registerContentObserver(
                     Settings.Secure.getUriFor("smartiscan_systemui"), false, observer)
+                userResolver.registerContentObserver(
+                    Settings.Secure.getUriFor("smartiscan_qs_tiles_layout"), false, observer)
             }
             val enabled = Settings.Secure.getInt(userResolver, "smartiscan_systemui", 0) == 1
             if (!enabled) {
@@ -188,7 +193,11 @@ class StyleRuntime @Inject constructor(
             activate()
             val manager = ThemeManager.from(context)
             val current = manager.current // first call deliberately runs on worker
-            var snapshot = StyleSnapshot(userId, enabled, current?.id, current?.generation ?: -1)
+            val layout = Settings.Secure.getString(userResolver, "smartiscan_qs_tiles_layout")
+                ?.split('|')?.map(String::trim)?.filter(String::isNotEmpty)?.distinct()?.take(64)
+                ?: QsTilesBridge.specKeys.keys.toList()
+            var snapshot = StyleSnapshot(userId, enabled, current?.id, current?.generation ?: -1,
+                qsLayout = layout)
             if (current != null) {
                 val art = mutableMapOf<String, Drawable.ConstantState>()
                 for (family in listOf("normal", "power_save")) {
@@ -223,7 +232,7 @@ class StyleRuntime @Inject constructor(
                         Design.textPx(context, 33.75f), Design.px(context, 45f),
                         Design.px(context, 25f), Design.px(context, 150f))
                 } else null
-                snapshot = snapshot.copy(battery = art.toMap(), toast = toast, shade = loadShade(manager),
+                snapshot = snapshot.copy(battery = art.toMap(), toast = toast, shade = loadShade(manager), qs = loadQs(manager),
                     statusIcons = statusIcons.toMap(), statusFont = statusFont,
                     // A11 values-sw432dp overrides the default 14sp with 32px.
                     clockTextPx = Design.textPx(context, 32f),
@@ -277,14 +286,79 @@ class StyleRuntime @Inject constructor(
             Fonts.typeface(context, 300), Fonts.typeface(context, 400), clock, date, tab, panel)
     }
 
+    private fun loadQs(manager: ThemeManager): QsStyle? {
+        val keys = listOf(
+            "system.qs.icon.airplane.on",
+            "system.qs.icon.airplane.off",
+            "system.qs.icon.wifi.on",
+            "system.qs.icon.wifi.off",
+            "system.qs.icon.cell.on",
+            "system.qs.icon.cell.off",
+            "system.qs.icon.vpn.on",
+            "system.qs.icon.vpn.off",
+            "system.qs.icon.hotspot.on",
+            "system.qs.icon.hotspot.off",
+            "system.qs.icon.bt.on",
+            "system.qs.icon.bt.off",
+            "system.qs.icon.location.on",
+            "system.qs.icon.location.off",
+            "system.qs.icon.night.on",
+            "system.qs.icon.night.off",
+            "system.qs.icon.reading.on",
+            "system.qs.icon.reading.off",
+            "system.qs.icon.caffeine.on",
+            "system.qs.icon.caffeine.off",
+            "system.qs.icon.auto.on",
+            "system.qs.icon.auto.off",
+            "system.qs.icon.vibrate.on",
+            "system.qs.icon.vibrate.off",
+            "system.qs.icon.mute.on",
+            "system.qs.icon.mute.off",
+            "system.qs.icon.dnd.on",
+            "system.qs.icon.dnd.off",
+            "system.qs.icon.battery.on",
+            "system.qs.icon.battery.off",
+            "system.qs.icon.record.on",
+            "system.qs.icon.record.off",
+            "system.qs.icon.flashlight.on",
+            "system.qs.icon.flashlight.off",
+            "system.qs.icon.caption.on",
+            "system.qs.icon.caption.off",
+            "system.qs.icon.rotation.on",
+            "system.qs.icon.rotation.off",
+            "system.qs.tile.on",
+            "system.qs.tile.off",
+            "system.qs.tile.airplane",
+            "system.qs.brightness.background.zero",
+            "system.qs.brightness.icon.zero",
+            "system.qs.brightness.icon.small",
+            "system.qs.brightness.mark.zero",
+            "system.qs.brightness.background",
+            "system.qs.brightness.icon",
+            "system.qs.brightness.mark.off",
+            "system.qs.brightness.mark.on",
+            "system.qs.settings")
+        val artwork = mutableMapOf<String, Drawable.ConstantState>()
+        for (key in keys) artwork[key] = manager.getDrawable(key)?.constantState ?: return null
+        if (manager.getFont("font.ui.regular", 400) == null) return null
+        val active = manager.getColor("system.qs.color.active", 0)
+        val airplane = manager.getColor("system.qs.color.airplane", 0)
+        val inactive = manager.getColor("system.qs.color.inactive", 0)
+        if (active == 0 || airplane == 0 || inactive == 0) return null
+        return QsStyle(Design.scale(context), artwork.toMap(), Fonts.typeface(context, 400),
+            active, airplane, inactive)
+    }
+
     override fun dump(pw: PrintWriter, args: Array<out String>) {
         pw.println("libraries=" + SmartiscanLibraries.present + " active=" + active + " retries=" + retries)
         pw.println("batteryStatus=" + StyleCache.batteryStatus.value)
         val s = StyleCache.state.value
         ShadePagesHost.dump(pw)
+        QsTilesBridge.dump(pw)
         pw.println("user=" + s.userId + " enabled=" + s.enabled + " theme=" + s.themeId)
         pw.println("generation=" + s.generation + " batteryKeys=" + s.battery.size +
             " shadeReady=" + (s.shade != null) + " toastReady=" + (s.toast != null) + " statusIcons=" + s.statusIcons.size)
+        pw.println("qsReady=" + (s.qs != null) + " qsLayout=" + s.qsLayout.joinToString("|"))
         pw.println("clockTextPx=" + s.clockTextPx + " clockWeight=" + s.statusFont?.weight +
             " statusBarHeightPx=" + s.statusBarHeightPx + " contentEndPx=" + s.statusBarContentEndPx)
     }
