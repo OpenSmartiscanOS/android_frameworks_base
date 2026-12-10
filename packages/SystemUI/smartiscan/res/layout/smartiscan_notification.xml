@@ -97,6 +97,37 @@
             android:scaleType="centerCrop"
             android:visibility="gone" />
 
+        <!-- A11 smartisan_notification_template_material_big_media: 2 px divider, up to 5 actions in equal cells -->
+        <!-- ImageView: plain View is not allowed in RemoteViews -->
+        <ImageView
+            android:id="@+id/smartiscan_notification_media_divider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/smartiscan_notification_media_big"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <ImageView android:id="@+id/smartiscan_notification_media0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:scaleType="centerInside" android:visibility="gone" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <ImageView android:id="@+id/smartiscan_notification_media1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:scaleType="centerInside" android:visibility="gone" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <ImageView android:id="@+id/smartiscan_notification_media2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:scaleType="centerInside" android:visibility="gone" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <ImageView android:id="@+id/smartiscan_notification_media3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:scaleType="centerInside" android:visibility="gone" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <ImageView android:id="@+id/smartiscan_notification_media4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:scaleType="centerInside" android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
         <LinearLayout
             android:id="@+id/smartiscan_notification_actions"
             android:layout_width="match_parent"
@@ -107,5 +138,18 @@
             <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_action1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
             <org.smartiscan.systemui.NotificationText android:id="@+id/smartiscan_notification_action2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- A11 smartisan_notification_template_material_media: up to 3 compact actions at the end -->
+    <LinearLayout
+        android:id="@+id/smartiscan_notification_media_compact"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <ImageView android:id="@+id/smartiscan_notification_media_c0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="centerInside" android:visibility="gone" />
+        <ImageView android:id="@+id/smartiscan_notification_media_c1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="centerInside" android:visibility="gone" />
+        <ImageView android:id="@+id/smartiscan_notification_media_c2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="centerInside" android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

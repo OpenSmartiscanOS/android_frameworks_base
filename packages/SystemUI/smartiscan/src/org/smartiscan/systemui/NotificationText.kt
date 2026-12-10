@@ -37,4 +37,5 @@ data class NotificationStyle(
     val iconCircle: Int,
     val iconStroke: Int,
     val cardColor: Int,
+    val dividerColor: Int,
 )

@@ -26,7 +26,8 @@ import org.smartiscan.systemui.R
  * A11 notification content for the standard styles (A11 framework NotificationSmtEx.applySmartisanStandardTemplate,
  * smartisan_notification_template_*), built by SystemUI from the notification's public fields as RemoteViews of
  * its own layout, so inflation, reapply, the cache and click handling stay native (P1.3 stage 5, scheme B).
- * Custom content, media, messaging/conversation, call and the new progress style keep the A16 templates.
+ * Media (A11 media templates) is drawn too; custom content, messaging/conversation, call and the new progress
+ * style keep the A16 templates.
  *
  * Geometry in A11 design px (1080 wide): row 150 high; icon 90 at (30, 30); text column from 150, 30 from the
  * right; title line 23 from the top (title 33.75, "·" 18.75 with 15 on each side, time 30); text 31.25 under it,
@@ -47,6 +48,12 @@ object SmartiscanNotifications {
         val title = e.getCharSequence(Notification.EXTRA_TITLE_BIG) ?: e.getCharSequence(Notification.EXTRA_TITLE)
         val text = e.getCharSequence(Notification.EXTRA_TEXT)
         if (title.isNullOrEmpty() && text.isNullOrEmpty()) return null
+        if (builder.style is Notification.MediaStyle) {
+            // A11 keeps the large icon (cover) of media notifications
+            val icon = largeIcon(n, systemUi, style) ?: iconBitmap(sbn, systemUi, style)
+            val big = media(systemUi, style, n, title, text, icon, expanded = true)
+            return Views(media(systemUi, style, n, title, text, icon, expanded = false), big, big)
+        }
         val icon = iconBitmap(sbn, systemUi, style)
         val contracted = base(systemUi, style, n, title, text, icon)
         val big = expanded(systemUi, style, n, title, text, icon)
@@ -58,8 +65,8 @@ object SmartiscanNotifications {
         if (n.contentView != null || n.bigContentView != null || n.headsUpContentView != null) return false
         val style = builder.style
         if (style != null && style !is Notification.BigTextStyle && style !is Notification.InboxStyle &&
-            style !is Notification.BigPictureStyle) return false
-        if (n.isMediaNotification || n.category == Notification.CATEGORY_CALL) return false
+            style !is Notification.BigPictureStyle && style.javaClass != Notification.MediaStyle::class.java) return false
+        if (n.category == Notification.CATEGORY_CALL) return false
         // inline reply needs the native action list and remote input view
         if (n.actions?.any { !it.remoteInputs.isNullOrEmpty() } == true) return false
         return true
@@ -130,6 +137,69 @@ object SmartiscanNotifications {
             v.setViewPadding(R.id.smartiscan_notification_column, 0, 0, 0, 0)
         }
         return v
+    }
+
+    /**
+     * A11 smartisan_notification_template_material_media (collapsed: up to 3 compact actions, 36x48dp, 12dp apart,
+     * 38dp from the end) and _big_media (2 px #14000000 divider, up to 5 actions in equal cells, 36dp from both
+     * sides). Action glyphs take the action colour.
+     */
+    private fun media(ctx: Context, s: NotificationStyle, n: Notification, title: CharSequence?, text: CharSequence?,
+            icon: Bitmap?, expanded: Boolean): RemoteViews {
+        val v = RemoteViews(ctx.packageName, R.layout.smartiscan_notification)
+        icon(v, s, icon)
+        column(v, s)
+        header(v, s, n, title, hasText = !text.isNullOrEmpty())
+        body(v, s, R.id.smartiscan_notification_text, text)
+        val actions = n.actions.orEmpty()
+        if (!expanded) {
+            val indices = n.extras.getIntArray(Notification.EXTRA_COMPACT_ACTIONS)
+            val compact = if (indices == null) actions.take(3)
+                else indices.toList().mapNotNull { i -> actions.getOrNull(i) }
+            val shown = compact.filter { it.actionIntent != null }.take(MEDIA_COMPACT.size)
+            if (shown.isEmpty()) return v
+            v.setViewVisibility(R.id.smartiscan_notification_media_compact, View.VISIBLE)
+            v.setViewLayoutMargin(R.id.smartiscan_notification_media_compact, RemoteViews.MARGIN_END, 95f * s.scale, TypedValue.COMPLEX_UNIT_PX)
+            shown.forEachIndexed { i, a -> mediaButton(v, s, MEDIA_COMPACT[i], a, if (i == 0) 0f else 30f) }
+            // the text gives way to the buttons
+            v.setViewLayoutMargin(R.id.smartiscan_notification_column, RemoteViews.MARGIN_END,
+                (95f + shown.size * 120f) * s.scale, TypedValue.COMPLEX_UNIT_PX)
+            return v
+        }
+        val shown = actions.filter { it.actionIntent != null }.take(MEDIA_BIG.size)
+        if (shown.isEmpty()) return v
+        v.setViewVisibility(R.id.smartiscan_notification_media_divider, View.VISIBLE)
+        v.setViewLayoutHeight(R.id.smartiscan_notification_media_divider, 2f * s.scale, TypedValue.COMPLEX_UNIT_PX)
+        v.setInt(R.id.smartiscan_notification_media_divider, "setBackgroundColor", s.dividerColor)
+        v.setViewLayoutMargin(R.id.smartiscan_notification_media_divider, RemoteViews.MARGIN_TOP, 25f * s.scale, TypedValue.COMPLEX_UNIT_PX)
+        v.setViewLayoutMargin(R.id.smartiscan_notification_media_divider, RemoteViews.MARGIN_START, -150f * s.scale, TypedValue.COMPLEX_UNIT_PX)
+        v.setViewLayoutMargin(R.id.smartiscan_notification_media_divider, RemoteViews.MARGIN_END, -30f * s.scale, TypedValue.COMPLEX_UNIT_PX)
+        v.setViewVisibility(R.id.smartiscan_notification_media_big, View.VISIBLE)
+        v.setViewLayoutMargin(R.id.smartiscan_notification_media_big, RemoteViews.MARGIN_START, (90f - 150f) * s.scale, TypedValue.COMPLEX_UNIT_PX)
+        v.setViewLayoutMargin(R.id.smartiscan_notification_media_big, RemoteViews.MARGIN_END, (90f - 30f) * s.scale, TypedValue.COMPLEX_UNIT_PX)
+        shown.forEachIndexed { i, a -> mediaButton(v, s, MEDIA_BIG[i], a, 0f) }
+        v.setViewPadding(R.id.smartiscan_notification_column, 0, 0, 0, 0)
+        return v
+    }
+
+    private fun mediaButton(v: RemoteViews, s: NotificationStyle, id: Int, a: Notification.Action, start: Float) {
+        v.setViewVisibility(id, View.VISIBLE)
+        v.setImageViewIcon(id, a.getIcon())
+        v.setInt(id, "setColorFilter", s.actionColor)
+        v.setViewLayoutWidth(id, 90f * s.scale, TypedValue.COMPLEX_UNIT_PX)
+        v.setViewLayoutHeight(id, 120f * s.scale, TypedValue.COMPLEX_UNIT_PX)
+        v.setViewLayoutMargin(id, RemoteViews.MARGIN_START, start * s.scale, TypedValue.COMPLEX_UNIT_PX)
+        v.setOnClickPendingIntent(id, a.actionIntent)
+        v.setContentDescription(id, a.title)
+    }
+
+    private fun largeIcon(n: Notification, ctx: Context, s: NotificationStyle): Bitmap? {
+        val d = n.getLargeIcon()?.loadDrawable(ctx) ?: return null
+        val size = (90f * s.scale).roundToInt().coerceAtLeast(1)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, size, size)
+        d.draw(Canvas(out))
+        return out
     }
 
     private fun icon(v: RemoteViews, s: NotificationStyle, icon: Bitmap?) {
@@ -281,6 +351,10 @@ object SmartiscanNotifications {
         R.id.smartiscan_notification_line5, R.id.smartiscan_notification_line6)
     private val ACTIONS = intArrayOf(R.id.smartiscan_notification_action0, R.id.smartiscan_notification_action1,
         R.id.smartiscan_notification_action2)
+    private val MEDIA_COMPACT = intArrayOf(R.id.smartiscan_notification_media_c0, R.id.smartiscan_notification_media_c1,
+        R.id.smartiscan_notification_media_c2)
+    private val MEDIA_BIG = intArrayOf(R.id.smartiscan_notification_media0, R.id.smartiscan_notification_media1,
+        R.id.smartiscan_notification_media2, R.id.smartiscan_notification_media3, R.id.smartiscan_notification_media4)
 }
 
 /**
@@ -308,6 +382,10 @@ object NotificationGeometry {
     @JvmStatic fun observe(callback: Runnable) { reinflate = callback; last = style() }
 
     private var relayout: Runnable? = null
+    private val filters = mutableListOf<Runnable>()
+
+    /** Notification filters whose result depends on the card style (MediaCoordinator: media cards in the list). */
+    @JvmStatic fun observeFilter(callback: Runnable) { filters += callback }
 
     /** NotificationStackScrollLayout.initView: reload the stack dimens when the card style changes. */
     @JvmStatic fun observeLayout(callback: Runnable) { relayout = callback }
@@ -317,6 +395,7 @@ object NotificationGeometry {
         if (now == last) return
         last = now
         relayout?.run()
+        filters.forEach { it.run() }
         reinflate?.run()
     }
 }

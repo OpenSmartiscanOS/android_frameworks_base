@@ -56,7 +56,9 @@ public class MediaCoordinator implements Coordinator {
     private final NotifFilter mMediaFilter = new NotifFilter(TAG) {
         @Override
         public boolean shouldFilterOut(@NonNull NotificationEntry entry, long now) {
-            if (!mIsMediaFeatureEnabled || !isMediaNotification(entry.getSbn())) {
+            if (!mIsMediaFeatureEnabled || !isMediaNotification(entry.getSbn())
+                    // Smartiscan: A11 shows media notifications as cards in the list (P1.3)
+                    || org.smartiscan.systemui.adapter.NotificationGeometry.active()) {
                 return false;
             }
 
@@ -139,6 +141,8 @@ public class MediaCoordinator implements Coordinator {
 
     @Override
     public void attach(NotifPipeline pipeline) {
+        org.smartiscan.systemui.adapter.NotificationGeometry.observeFilter(
+                () -> mMediaFilter.invalidateList("smartiscan cards"));
         pipeline.addPreGroupFilter(mMediaFilter);
         pipeline.addCollectionListener(mCollectionListener);
     }
