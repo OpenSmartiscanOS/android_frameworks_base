@@ -332,7 +332,7 @@ public class StatusIconContainer extends AlphaOptimizedLinearLayout {
 
         // Collect all of the states which want to be visible
         for (int i = childCount - 1; i >= 0; i--) {
-            View child = getChildAt(i);
+            View child = getChildAt(org.smartiscan.systemui.adapter.StatusBarStyles.order(this, i));
             StatusIconDisplayable iconView = (StatusIconDisplayable) child;
             StatusIconState childState = getViewStateFromChild(child);
 

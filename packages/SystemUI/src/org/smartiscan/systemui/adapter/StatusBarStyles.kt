@@ -16,6 +16,25 @@ import kotlin.math.roundToInt
 
 /** Primitive mapping at the native boundary. Never looks up a theme or a setting. */
 object StatusBarStyles {
+    /**
+     * A11 SignalClusterView: Wi-Fi left of the mobile signal (A16 slot order has mobile first). The layout of
+     * StatusIconContainer walks children in [order] when the network icons are themed: the two swap places.
+     */
+    @JvmStatic fun order(group: android.view.ViewGroup, index: Int): Int {
+        val style = StyleCache.state.value
+        if (!style.enabled || style.statusIcons.isEmpty()) return index
+        var wifi = -1
+        var mobile = -1
+        for (i in 0 until group.childCount) {
+            when ((group.getChildAt(i) as? com.android.systemui.statusbar.StatusIconDisplayable)?.slot) {
+                "wifi" -> wifi = i
+                "mobile" -> mobile = i
+            }
+        }
+        if (wifi < 0 || mobile < 0) return index
+        return when (index) { wifi -> mobile; mobile -> wifi; else -> index }
+    }
+
     // Only home clocks registered by bindClocks are themed; shade/keyguard clocks stay native.
     private val nativeClockTint = java.util.WeakHashMap<Clock, Int>()
 
@@ -99,7 +118,8 @@ class StatusIconStyle(private val view: ImageView) {
 
     fun tint(nativeTint: Int) {
         val style = StyleCache.state.value
-        val color = if (themed) {
+        val color = if (themed && ShadePagesHost.inStatusRow(view)) style.shade?.statusColor
+        else if (themed) {
             StyleCache.iconColor(Color.red(nativeTint) + Color.green(nativeTint) + Color.blue(nativeTint) >= 384)
         } else null
         view.imageTintList = ColorStateList.valueOf(color ?: nativeTint)

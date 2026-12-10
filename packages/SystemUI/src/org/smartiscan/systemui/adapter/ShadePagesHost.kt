@@ -101,6 +101,40 @@ object ShadePagesHost {
         }
         refreshNativeHeader = refresh
         launchClock = clock
+        view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> alignRowEnd() }
+    }
+
+    /** View inside the native status row of the two pages (StatusIconStyle tints it with the A11 row colour). */
+    @JvmStatic fun inStatusRow(view: View): Boolean {
+        if (!active) return false
+        val header = nativeHeader ?: return false
+        var p: android.view.ViewParent? = view.parent
+        while (p != null) { if (p === header) return true; p = p.parent }
+        return false
+    }
+
+    /**
+     * A11 status_bar_contents marginRight: irregular_status_bar_margin_right 72 + battery margin 7 = 79 design px
+     * from the battery to the screen edge, as on the home status bar (StatusBarGeometry). The native system icon
+     * group moves by translationX only; 0 again outside the two pages.
+     */
+    private fun alignRowEnd() {
+        val header = nativeHeader as? android.view.ViewGroup ?: return
+        val group = header.findViewById<View>(R.id.shade_header_system_icons) ?: return
+        val battery = header.findViewById<View>(R.id.battery_meter_composable_view)
+            ?.takeIf { it.isShown } ?: header.findViewById<View>(R.id.batteryRemainingIcon)?.takeIf { it.isShown }
+        val scale = style.shade?.scale
+        if (!active || battery == null || scale == null || header.width == 0) {
+            if (group.translationX != 0f) group.translationX = 0f
+            return
+        }
+        val r = android.graphics.Rect(0, 0, battery.width, battery.height)
+        header.offsetDescendantRectToMyCoords(battery, r)
+        // offsetDescendantRectToMyCoords uses left/top only, without translationX
+        val untranslated = r.right.toFloat()
+        val target = header.width - 79f * scale
+        val dx = (target - untranslated).roundToInt().toFloat()
+        if (group.translationX != dx) group.translationX = dx
     }
 
     fun headerForeground(native: Int) = if (active) style.shade?.statusColor ?: native else native
@@ -129,6 +163,7 @@ object ShadePagesHost {
         header?.alpha = opacity
         carrier?.translationY = offset
         carrier?.alpha = opacity
+        alignRowEnd()
         nativeHeader?.let {
             it.translationY = if (active) offset + (if (nativeHeaderRowHeight > 0) (headerTop - nativeHeaderRowHeight).coerceAtLeast(0) / 2f else 0f) else 0f
             it.alpha = if (active) opacity else nativeHeaderAlpha
