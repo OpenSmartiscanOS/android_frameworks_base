@@ -202,6 +202,7 @@ class KeyguardMainView(context: Context, private val style: KeyguardStyle) : Fra
 
     fun showTime(animate: Boolean) {
         timeBlock.animate().cancel(); widgetButton.animate().cancel(); cameraButton.animate().cancel()
+        if (rebootLocked) { timeBlock.alpha = 1f; return }
         widgetButton.visibility = VISIBLE; cameraButton.visibility = VISIBLE
         if (!animate) {
             timeBlock.alpha = 1f; widgetButton.translationX = 0f; cameraButton.translationX = 0f
@@ -220,9 +221,57 @@ class KeyguardMainView(context: Context, private val style: KeyguardStyle) : Fra
         val shift = 150f * style.scale * p2
         widgetButton.translationX = -shift
         cameraButton.translationX = shift
-        val v = if (p2 >= 1f) GONE else VISIBLE
+        val v = if (p2 >= 1f || rebootLocked) GONE else VISIBLE
         widgetButton.visibility = v; cameraButton.visibility = v
+        rebootPill.alpha = timeBlock.alpha
     }
+
+    // --- A11 keystore_lock_tips_main (KeyguardSmartisan-15): pill above the clock until the first unlock ---
+    private val rebootPill = TextView(context).apply {
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, 39f * style.scale)
+        setTextColor(0xCCFFFFFF.toInt())
+        gravity = Gravity.CENTER
+        visibility = GONE
+    }
+    private var rebootTip: CharSequence? = null
+
+    init {
+        addView(rebootPill, LayoutParams(-2, px(90f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = px(252f)
+        })
+    }
+
+    /**
+     * Restarted and not unlocked yet (A11 KeyStore LOCKED): the pill shows [text] and the widget / camera
+     * buttons go away (disableFunctionButton). Null hides it.
+     */
+    fun setRebootTip(text: CharSequence?) {
+        if (rebootTip == text) return
+        rebootTip = text
+        if (text == null) {
+            rebootPill.visibility = GONE
+            widgetButton.visibility = VISIBLE; cameraButton.visibility = VISIBLE
+            widgetButton.translationX = 0f; cameraButton.translationX = 0f
+            return
+        }
+        rebootPill.text = text
+        // More than one line within the screen width: the multi-line art and 54 px side margins.
+        val paint = rebootPill.paint
+        val multi = paint.measureText(text.toString()) > resources.displayMetrics.widthPixels
+        rebootPill.background = style.artwork[if (multi) "keyguard.reboot_hint.bg_multi" else "keyguard.reboot_hint.bg"]
+            ?.newDrawable(resources)
+        (rebootPill.layoutParams as LayoutParams).apply {
+            leftMargin = if (multi) px(54f) else 0; rightMargin = leftMargin
+            width = if (multi) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT
+        }
+        rebootPill.visibility = VISIBLE
+        val shift = 150f * style.scale
+        widgetButton.translationX = -shift; cameraButton.translationX = shift
+        widgetButton.visibility = GONE; cameraButton.visibility = GONE
+    }
+
+    val rebootLocked: Boolean get() = rebootTip != null
 
     fun setButtonLabels(widget: CharSequence, camera: CharSequence) {
         widgetButton.contentDescription = widget

@@ -22,6 +22,8 @@ import org.smartiscan.systemui.R;
 
 public class SmartiscanPinViewController
         extends KeyguardAbsKeyInputViewController<SmartiscanPinView> {
+    /** A16 minimum PIN length: the confirm key appears from 4 digits. */
+    private static final int CONFIRM_FROM = 4;
     private final KeyguardUpdateMonitor mUpdateMonitor;
     private final FalsingCollector mFalsing;
     private CountDownTimer mA11Countdown;
@@ -40,6 +42,11 @@ public class SmartiscanPinViewController
         public void onDelete() {
             mView.deleteDigit();
             onUserInput();
+        }
+
+        @Override
+        public void onConfirm() {
+            verifyPasswordAndUnlock();
         }
 
         @Override
@@ -83,12 +90,12 @@ public class SmartiscanPinViewController
     int autoSubmitLength() {
         int userId = mSelectedUserInteractor.getSelectedUserId();
         int length = mLockPatternUtils.getPinLength(userId);
+        // User 2026-12-11: native rule. Without auto confirm the bottom right key confirms.
         if (mLockPatternUtils.isAutoPinConfirmEnabled(userId)
                 && length >= LockPatternUtils.MIN_AUTO_PIN_REQUIREMENT_LENGTH) {
             return length;
         }
-        // Interim (decision pending): A11 4 / 6 digit auto submit when the native PIN length is known.
-        return length == 4 || length == 6 ? length : -1;
+        return -1;
     }
 
     @Override
@@ -97,6 +104,7 @@ public class SmartiscanPinViewController
         mView.mPad.setListener(mListener);
         int auto = autoSubmitLength();
         mView.mPad.setDotCount(auto > 0 ? auto : 4);
+        mView.mPad.setConfirmFrom(auto > 0 ? -1 : CONFIRM_FROM);
         resetState();
     }
 

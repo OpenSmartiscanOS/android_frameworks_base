@@ -35,6 +35,11 @@ public class SmartiscanPatternView extends KeyguardInputView {
     }
 
     @Override
+    boolean startDisappearAnimation(Runnable finishRunnable) {
+        return SmartiscanSecurityViews.slideOutOnSuccess(this, finishRunnable);
+    }
+
+    @Override
     CharSequence getTitle() {
         return getContext().getString(
                 com.android.internal.R.string.keyguard_accessibility_pattern_unlock);

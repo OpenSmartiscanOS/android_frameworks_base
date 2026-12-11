@@ -167,8 +167,10 @@ class KeyguardRuntime @Inject constructor(
             val key = "keyguard.main.$k"
             art[key] = manager.getDrawable(key)?.constantState ?: return null
         }
-        // Optional: the camera page is black without it.
-        manager.getDrawable("keyguard.camera.splash")?.constantState?.let { art["keyguard.camera.splash"] = it }
+        // Optional: the camera page is black without it; no pill art keeps a plain pill.
+        for (key in listOf("keyguard.camera.splash", "keyguard.reboot_hint.bg", "keyguard.reboot_hint.bg_multi")) {
+            manager.getDrawable(key)?.constantState?.let { art[key] = it }
+        }
         val regular = if (manager.getFont("font.ui.regular", Fonts.WEIGHT_REGULAR) != null)
             Fonts.typeface(context, Fonts.WEIGHT_REGULAR) else Typeface.DEFAULT
         val bold = if (manager.getFont("font.ui.bold", Fonts.WEIGHT_BOLD) != null)

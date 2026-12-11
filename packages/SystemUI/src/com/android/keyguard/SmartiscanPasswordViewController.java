@@ -101,11 +101,36 @@ public class SmartiscanPasswordViewController
         super.onPause();
     }
 
+    /**
+     * KeyguardSmartisan-15 cloud lock (A11 phone_locked_by_cloud): the password page asks for the password set
+     * for Find My Phone. The cloud side that sets it is not connected yet (user 2026-12-11: UI and interface).
+     */
+    static final String CLOUD_LOCKED = "smartiscan_keyguard_cloud_locked";
+
+    private boolean cloudLocked() {
+        return android.provider.Settings.Global.getInt(mView.getContext().getContentResolver(),
+                CLOUD_LOCKED, 0) == 1;
+    }
+
+    @Override
+    void onPasswordChecked(int userId, boolean matched, int timeoutMs, boolean isValidPassword) {
+        if (matched) {
+            final android.content.ContentResolver resolver = mView.getContext().getContentResolver();
+            android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+                if (android.provider.Settings.Global.getInt(resolver, CLOUD_LOCKED, 0) == 1) {
+                    android.provider.Settings.Global.putInt(resolver, CLOUD_LOCKED, 0);
+                }
+            });
+        }
+        super.onPasswordChecked(userId, matched, timeoutMs, isValidPassword);
+    }
+
     @Override
     void resetState() {
         mView.resetState();
         if (mLockedOut) return;
-        mView.mPage.setTip(mView.getResources().getString(R.string.smartiscan_kg_enter_password), false);
+        mView.mPage.setTip(mView.getResources().getString(cloudLocked()
+                ? R.string.smartiscan_kg_cloud_locked : R.string.smartiscan_kg_enter_password), false);
         int userId = mSelectedUserInteractor.getSelectedUserId();
         mView.mPage.setRebootTip(mUpdateMonitor.isUserUnlocked(userId) ? null
                 : mView.getResources().getString(R.string.smartiscan_kg_reboot_tip));

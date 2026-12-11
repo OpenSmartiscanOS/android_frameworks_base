@@ -2,6 +2,8 @@
 <!-- P1.4 stage 3 (A11 KeyguardSmartisan forbid_cancel, description_delete, please_enter_*, easy_password_wrong,
      kg_wrong_pattern, notify_keystore_lock, kg_pattern_try_later(_minute), easy_password_btn_emergency). -->
 <resources>
+    <string name="smartiscan_kg_confirm">Confirm</string>
+    <string name="smartiscan_kg_cloud_locked">Your phone has been locked via Find My Phone. Please enter your password to unlock.</string>
     <string name="smartiscan_kg_cancel">Cancel</string>
     <string name="smartiscan_kg_delete">delete</string>
     <string name="smartiscan_kg_enter_password">Enter Password</string>

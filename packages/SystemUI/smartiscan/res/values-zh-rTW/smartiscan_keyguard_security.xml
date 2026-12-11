@@ -2,6 +2,8 @@
 <!-- P1.4 stage 3 (A11 KeyguardSmartisan forbid_cancel, description_delete, please_enter_*, easy_password_wrong,
      kg_wrong_pattern, notify_keystore_lock, kg_pattern_try_later(_minute), easy_password_btn_emergency). -->
 <resources>
+    <string name="smartiscan_kg_confirm">確認</string>
+    <string name="smartiscan_kg_cloud_locked">您的手機已通過 “查找手機” 功能鎖定\n請輸入您在雲端設定的解鎖密碼</string>
     <string name="smartiscan_kg_cancel">取消</string>
     <string name="smartiscan_kg_delete">删除</string>
     <string name="smartiscan_kg_enter_password">請輸入密碼</string>

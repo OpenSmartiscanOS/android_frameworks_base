@@ -73,6 +73,11 @@ public class SmartiscanPasswordView extends KeyguardAbsKeyInputView {
     }
 
     @Override
+    boolean startDisappearAnimation(Runnable finishRunnable) {
+        return SmartiscanSecurityViews.slideOutOnSuccess(this, finishRunnable);
+    }
+
+    @Override
     CharSequence getTitle() {
         return getContext().getString(
                 com.android.internal.R.string.keyguard_accessibility_password_unlock);

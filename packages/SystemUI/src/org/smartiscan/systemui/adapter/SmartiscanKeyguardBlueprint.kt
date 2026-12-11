@@ -85,8 +85,16 @@ class SmartiscanKeyguardSection @Inject constructor(
     private val keyguardViewMediator: dagger.Lazy<com.android.systemui.keyguard.KeyguardViewMediator>,
     private val unlockAnimationController:
         dagger.Lazy<com.android.systemui.keyguard.KeyguardUnlockAnimationController>,
+    private val updateMonitor: com.android.keyguard.KeyguardUpdateMonitor,
+    private val selectedUser: com.android.systemui.user.domain.interactor.SelectedUserInteractor,
     @Application private val scope: CoroutineScope,
 ) : KeyguardSection() {
+    private fun updateRebootTip() {
+        val h = host ?: return
+        val locked = !updateMonitor.isUserUnlocked(selectedUser.getSelectedUserId())
+        h.main.setRebootTip(if (locked) h.context.getString(R.string.smartiscan_kg_reboot_tip) else null)
+    }
+
     private var job: Job? = null
     private var layers: List<View> = emptyList()
     private var wallpaperView: KeyguardWallpaperView? = null
@@ -214,6 +222,7 @@ class SmartiscanKeyguardSection @Inject constructor(
                             v.setCameraSplash(style.artwork["keyguard.camera.splash"]?.newDrawable(holder.resources))
                         }
                         SmartiscanKeyguardTouch.host = host
+                        updateRebootTip()
                     }
                     // Keyguard shown again (camera closed, relock): A11 main page.
                     // From the unlock page too (cancel, back, falsing): A11 slides back to the main page.
@@ -233,7 +242,7 @@ class SmartiscanKeyguardSection @Inject constructor(
             }
             launch {
                 powerInteractor.isAwake.collect { awake ->
-                    if (!awake) host?.reset()
+                    if (!awake) host?.reset() else updateRebootTip()
                     host?.main?.setBreathing(awake)
                     SmartiscanKeyguardTouch.awake = awake
                 }
@@ -301,6 +310,12 @@ object SmartiscanKeyguardTouch {
     /** A non-secure A11 swipe asked for the surface behind (KeyguardUnlockAnimationController). */
     @JvmStatic var surfaceSwipe = false
     private var owning = false
+
+    /** The unlock page verified (A11 snapToTopDismiss): the lockscreen slides up with it. */
+    @JvmStatic
+    fun slideOut(duration: Long) {
+        host?.slideOut(duration)
+    }
 
     @JvmStatic
     fun owns(ev: MotionEvent, statusBarState: Int, panelFullyExpanded: Boolean): Boolean {

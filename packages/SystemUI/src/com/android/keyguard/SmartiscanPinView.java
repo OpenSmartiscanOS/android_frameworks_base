@@ -62,6 +62,29 @@ public class SmartiscanPinView extends KeyguardAbsKeyInputView {
     }
 
     @Override
+    public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+        // Hardware keyboards: digits, delete and enter, as the native PIN page.
+        if (android.view.KeyEvent.isConfirmKey(keyCode) || keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            if (mLength > 0) mPad.confirm();
+            return true;
+        }
+        if (keyCode == android.view.KeyEvent.KEYCODE_DEL) {
+            mPad.delete();
+            return true;
+        }
+        int digit = keyCode >= android.view.KeyEvent.KEYCODE_0 && keyCode <= android.view.KeyEvent.KEYCODE_9
+                ? keyCode - android.view.KeyEvent.KEYCODE_0
+                : keyCode >= android.view.KeyEvent.KEYCODE_NUMPAD_0
+                        && keyCode <= android.view.KeyEvent.KEYCODE_NUMPAD_9
+                        ? keyCode - android.view.KeyEvent.KEYCODE_NUMPAD_0 : -1;
+        if (digit >= 0) {
+            mPad.digit(digit);
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
     protected int getPasswordTextViewId() {
         return View.NO_ID;
     }
@@ -101,6 +124,11 @@ public class SmartiscanPinView extends KeyguardAbsKeyInputView {
     @Override
     protected int getWrongPasswordStringId() {
         return R.string.kg_wrong_pin;
+    }
+
+    @Override
+    boolean startDisappearAnimation(Runnable finishRunnable) {
+        return SmartiscanSecurityViews.slideOutOnSuccess(this, finishRunnable);
     }
 
     @Override

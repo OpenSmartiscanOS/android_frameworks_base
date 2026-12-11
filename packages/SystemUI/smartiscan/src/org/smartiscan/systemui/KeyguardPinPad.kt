@@ -58,6 +58,7 @@ class KeyguardPinPad(context: Context, private val style: KeyguardSecurityStyle)
         fun onDigit(digit: Int)
         fun onDelete()
         fun onCancel()
+        fun onConfirm()
         fun onKeyDown()
     }
 
@@ -87,6 +88,8 @@ class KeyguardPinPad(context: Context, private val style: KeyguardSecurityStyle)
     private var entered = 0
     private var error = false
     private var inputEnabled = true
+    /** Digits from which the bottom right key confirms (native: no auto confirm); -1 never. */
+    private var confirmFrom = -1
 
     init {
         val tips = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -110,7 +113,18 @@ class KeyguardPinPad(context: Context, private val style: KeyguardSecurityStyle)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, 42f * style.scale)
             setTextColor(KeyguardSecurityStyle.KEY_TEXT_COLOR)
             gravity = Gravity.CENTER
-            setOnClickListener { if (inputEnabled) { if (entered == 0) listener?.onCancel() else listener?.onDelete() } }
+            setOnClickListener {
+                if (!inputEnabled) return@setOnClickListener
+                when {
+                    entered == 0 -> listener?.onCancel()
+                    confirming -> listener?.onConfirm()
+                    else -> listener?.onDelete()
+                }
+            }
+            // While the key confirms, a long press deletes the last digit.
+            setOnLongClickListener {
+                if (inputEnabled && confirming) { listener?.onDelete(); true } else false
+            }
             setOnTouchListener(::keyTouch)
         }
         keys.add(deleteKey)
@@ -185,9 +199,28 @@ class KeyguardPinPad(context: Context, private val style: KeyguardSecurityStyle)
         }
     }
 
-    /** A11: the delete key reads "Cancel" on the blank key art while nothing is entered. */
+    private val confirming get() = confirmFrom > 0 && entered >= confirmFrom
+
+    fun setConfirmFrom(digits: Int) {
+        confirmFrom = digits
+        updateDeleteKey()
+    }
+
+    /** Hardware keyboard entry points (SmartiscanPinView.onKeyDown). */
+    fun digit(d: Int) { if (inputEnabled) listener?.onDigit(d) }
+    fun delete() { if (inputEnabled && entered > 0) listener?.onDelete() }
+    fun confirm() { if (inputEnabled) listener?.onConfirm() }
+
+    /**
+     * A11: the delete key reads "Cancel" on the blank key art while nothing is entered. Native rule (user
+     * 2026-12-11): without auto confirm it reads "Confirm" from [confirmFrom] digits.
+     */
     private fun updateDeleteKey() {
-        if (entered == 0) {
+        if (confirming) {
+            deleteKey.background = states("keyguard.keypad.blank")
+            deleteKey.text = context.getString(R.string.smartiscan_kg_confirm)
+            deleteKey.contentDescription = deleteKey.text
+        } else if (entered == 0) {
             deleteKey.background = states("keyguard.keypad.blank")
             deleteKey.text = context.getString(R.string.smartiscan_kg_cancel)
             deleteKey.contentDescription = deleteKey.text

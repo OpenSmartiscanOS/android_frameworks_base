@@ -198,7 +198,7 @@ class KeyguardHostLayout(
                 secureSlide = callbacks.isSecure()
                 if (!secureSlide) callbacks.onSlideStart()
                 main.pressZoom(false)
-            } else if (abs(offX) > deadX) {
+            } else if (abs(offX) > deadX && !main.rebootLocked) {
                 state = 6
                 horizontalDead = deadX
                 main.pressZoom(false)
@@ -222,7 +222,8 @@ class KeyguardHostLayout(
         val vy = vt?.yVelocity ?: 0f
         if (state == 1) {
             val dt = ev.eventTime - downTime
-            if (dt < 200 && abs(ev.x - downX) < px(25f) && abs(ev.y - downY) < px(25f) && page == Page.MAIN) {
+            if (dt < 200 && abs(ev.x - downX) < px(25f) && abs(ev.y - downY) < px(25f) && page == Page.MAIN &&
+                    !main.rebootLocked) {
                 setPure(!pure, true)
             } else if (pure) {
                 setPure(false, true)
@@ -318,6 +319,21 @@ class KeyguardHostLayout(
                     }
                 }
             })
+            start()
+        }
+    }
+
+    /**
+     * A11 snapToTopDismiss after the unlock page verified: the whole lockscreen (page, wallpaper, blur) slides
+     * up off the screen with the unlock page, [duration] ms ViscousFluid.
+     */
+    fun slideOut(duration: Long) {
+        animator?.cancel()
+        val from = slideOffset
+        animator = ValueAnimator.ofFloat(from, screenH + px(200f)).apply {
+            this.duration = duration
+            interpolator = ViscousFluidInterpolator
+            addUpdateListener { moveSlide(it.animatedValue as Float); slideOffset = it.animatedValue as Float }
             start()
         }
     }
