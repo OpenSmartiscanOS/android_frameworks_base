@@ -86,7 +86,8 @@ internal constructor(
         mLockscreenUserManager.addUserChangedListener(mUserChangedListener)
         mConfigurationController.addCallback(this)
         mKeyguardUpdateMonitor.registerCallback(mKeyguardUpdateCallback)
-        org.smartiscan.systemui.adapter.NotificationGeometry.observe { onDensityOrFontScaleChanged() } // Smartiscan: A11 cards on/off (P1.3)
+        // Smartiscan: A11 cards on/off: rebuild rows (density path) and recompute their colours (ui-mode path) (P1.3)
+        org.smartiscan.systemui.adapter.NotificationGeometry.observe { onDensityOrFontScaleChanged(); onUiModeChanged() }
     }
 
     override fun onDensityOrFontScaleChanged() {
