@@ -160,6 +160,7 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
                     com.android.internal.R.color.materialColorSurfaceContainerHigh);
         }
         mNormalColor = org.smartiscan.systemui.adapter.NotificationGeometry.cardColor(mNormalColor);
+        mOpaqueColor = org.smartiscan.systemui.adapter.NotificationGeometry.cardColor(mOpaqueColor);
         mTintedRippleColor = mContext.getColor(
                 R.color.notification_ripple_tinted_color);
         mNormalRippleColor = mContext.getColor(

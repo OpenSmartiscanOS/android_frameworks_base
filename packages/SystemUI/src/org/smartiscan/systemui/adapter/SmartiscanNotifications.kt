@@ -360,7 +360,8 @@ object SmartiscanNotifications {
 /**
  * A11 card geometry for the native notification stack, read where A16 reads its dimens (one call per place):
  * side margins 30 (notification_horizontal_padding 24dp / 2), 23 between cards (notification_divider_height 9dp),
- * every card fully rounded ≈10 (notification_material_bg.9.png 12 px at xxhdpi), white (theme
+ * every card fully rounded 20 (notification_material_bg.9.png 24 px at xxhdpi × 400/480, fitted on the A11
+ * screen) inside a 1 px #1f000000 outer line (theme system.notification.edge.color), white (theme
  * system.notification.card.color). Native values while the switch is off or the card style is missing.
  */
 object NotificationGeometry {
@@ -371,9 +372,49 @@ object NotificationGeometry {
     @JvmStatic fun active() = style() != null
     @JvmStatic fun sidePadding(native: Int): Int = style()?.let { (30f * it.scale).roundToInt() } ?: native
     @JvmStatic fun gap(native: Int): Int = style()?.let { (23f * it.scale).roundToInt() } ?: native
-    @JvmStatic fun radius(native: Int): Int = style()?.let { (10f * it.scale).roundToInt() } ?: native
-    @JvmStatic fun radius(native: Float): Float = style()?.let { 10f * it.scale } ?: native
+    @JvmStatic fun radius(native: Int): Int = style()?.let { (RADIUS * it.scale).roundToInt() } ?: native
+    @JvmStatic fun radius(native: Float): Float = style()?.let { RADIUS * it.scale } ?: native
+    internal const val RADIUS = 20f
     @JvmStatic fun cardColor(native: Int): Int = style()?.cardColor ?: native
+
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val edgePath = android.graphics.Path()
+    private val edgeRect = android.graphics.RectF()
+
+    /**
+     * Draws the card background like A11 notification_material_bg.9.png: the fill 1 px inside the bounds and a
+     * 1 px #1f000000 line on the outermost pixel, over whatever is behind the card (main thread, draw only).
+     * Native setBounds + draw while the switch is off.
+     */
+    @JvmStatic fun drawBackground(canvas: Canvas, d: android.graphics.drawable.Drawable,
+            l: Int, t: Int, r: Int, b: Int, radii: FloatArray) {
+        val s = style()
+        if (s == null || r - l < 3 || b - t < 3) { d.setBounds(l, t, r, b); d.draw(canvas); return }
+        d.setBounds(l + 1, t + 1, r - 1, b - 1)
+        d.draw(canvas)
+        drawEdge(canvas, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), radii, s)
+    }
+
+    /** The same card shape filled with [paint] (group stack and group rows). */
+    internal fun drawCard(canvas: Canvas, rect: android.graphics.RectF, radii: FloatArray, paint: Paint,
+            s: org.smartiscan.systemui.NotificationStyle) {
+        if (rect.width() < 3 || rect.height() < 3) return
+        edgePath.reset()
+        edgeRect.set(rect.left + 1, rect.top + 1, rect.right - 1, rect.bottom - 1)
+        edgePath.addRoundRect(edgeRect, radii, android.graphics.Path.Direction.CW)
+        canvas.drawPath(edgePath, paint)
+        drawEdge(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, s)
+    }
+
+    private fun drawEdge(canvas: Canvas, l: Float, t: Float, r: Float, b: Float, radii: FloatArray,
+            s: org.smartiscan.systemui.NotificationStyle) {
+        edgePaint.color = s.edgeColor
+        edgePaint.strokeWidth = 1f
+        edgeRect.set(l + .5f, t + .5f, r - .5f, b - .5f)
+        edgePath.reset()
+        edgePath.addRoundRect(edgeRect, radii, android.graphics.Path.Direction.CW)
+        canvas.drawPath(edgePath, edgePaint)
+    }
 
     private var reinflate: Runnable? = null
     private var last: org.smartiscan.systemui.NotificationStyle? = null

@@ -135,8 +135,10 @@ public class NotificationBackgroundView extends View implements Dumpable,
             }
 
             if (mBackground != null) {
-                mBackground.setBounds(backgroundBounds);
-                mBackground.draw(canvas);
+                // Smartiscan: A11 card edge (P1.3); native setBounds + draw while off
+                org.smartiscan.systemui.adapter.NotificationGeometry.drawBackground(canvas, mBackground,
+                        backgroundBounds.left, backgroundBounds.top, backgroundBounds.right,
+                        backgroundBounds.bottom, mCornerRadii);
             }
 
             canvas.restore();
@@ -229,8 +231,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 left = (int) ((width - actualWidth) / 2.0f);
                 right = (int) (left + actualWidth);
             }
-            drawable.setBounds(left, top, right, bottom);
-            drawable.draw(canvas);
+            // Smartiscan: A11 card edge (P1.3); native setBounds + draw while off
+            org.smartiscan.systemui.adapter.NotificationGeometry.drawBackground(canvas, drawable,
+                    left, top, right, bottom, mCornerRadii);
         }
     }
 

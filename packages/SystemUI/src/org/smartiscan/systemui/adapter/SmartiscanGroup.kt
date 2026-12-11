@@ -94,6 +94,8 @@ object SmartiscanGroup {
         var children: List<ExpandableNotificationRow> = emptyList()
         var expanded = false
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val corner = FloatArray(8)
+        private fun radii(r: Float) = corner.apply { fill(r) }
         private val rect = RectF()
 
         private var lastKey = 0L
@@ -114,7 +116,7 @@ object SmartiscanGroup {
         override fun onDraw(canvas: Canvas) {
             val style = StyleCache.state.value.notification ?: return
             val s = style.scale
-            val r = 10f * s
+            val r = NotificationGeometry.RADIUS * s
             paint.color = style.cardColor
             val visible = children.filter { it.visibility == VISIBLE && it.alpha > 0f }
             if (visible.isEmpty()) return
@@ -126,18 +128,13 @@ object SmartiscanGroup {
                 for (i in behind downTo 1) {
                     rect.set(5f * s * i, top.translationY + 9f * s * i, width - 5f * s * i, top.translationY + h + 9f * s * i)
                     paint.color = style.stackColor
-                    canvas.drawRoundRect(rect, r, r, paint)
-                    paint.color = style.dividerColor
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = s
-                    canvas.drawRoundRect(rect, r, r, paint)
-                    paint.style = Paint.Style.FILL
+                    NotificationGeometry.drawCard(canvas, rect, radii(r), paint, style)
                 }
                 paint.color = style.cardColor
             }
             for (c in visible) {
                 rect.set(0f, c.translationY, width.toFloat(), c.translationY + c.actualHeight)
-                canvas.drawRoundRect(rect, r, r, paint)
+                NotificationGeometry.drawCard(canvas, rect, radii(r), paint, style)
             }
         }
     }
