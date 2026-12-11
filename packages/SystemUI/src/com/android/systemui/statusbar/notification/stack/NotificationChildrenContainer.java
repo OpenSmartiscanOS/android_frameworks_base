@@ -1696,6 +1696,9 @@ public class NotificationChildrenContainer extends ViewGroup
                 minExpandHeight += child.isExpanded(true /* allowOnKeyguard */)
                         ? child.getMaxExpandHeight()
                         : child.getShowingLayout().getMinHeight(true /* likeGroupExpanded */);
+            } else if (org.smartiscan.systemui.adapter.SmartiscanGroup.active()) {
+                // Smartiscan: A11 group children are full cards, not single lines (keyguard uses this height) (P1.3)
+                minExpandHeight += child.getShowingLayout().getMinHeight(true /* likeGroupExpanded */);
             } else if (child.getSingleLineView() != null) {
                 minExpandHeight += child.getSingleLineView().getHeight();
             } else {
