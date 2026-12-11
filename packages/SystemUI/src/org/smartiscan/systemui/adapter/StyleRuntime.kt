@@ -215,7 +215,8 @@ class StyleRuntime @Inject constructor(
                 userResolver.registerContentObserver(
                     Settings.Secure.getUriFor("smartiscan_qs_tiles_layout"), false, observer)
             }
-            val enabled = Settings.Secure.getInt(userResolver, "smartiscan_systemui", 0) == 1
+            // default on (stage 6); 0 = native A16 SystemUI
+            val enabled = Settings.Secure.getInt(userResolver, "smartiscan_systemui", 1) == 1
             if (!enabled) {
                 deactivate()
                 retries = 0
