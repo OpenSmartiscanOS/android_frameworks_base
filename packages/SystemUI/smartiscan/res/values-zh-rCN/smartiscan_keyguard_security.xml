@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.4 stage 3 (A11 KeyguardSmartisan forbid_cancel, description_delete, please_enter_*, easy_password_wrong,
+     kg_wrong_pattern, notify_keystore_lock, kg_pattern_try_later(_minute), easy_password_btn_emergency). -->
+<resources>
+    <string name="smartiscan_kg_cancel">取消</string>
+    <string name="smartiscan_kg_delete">删除</string>
+    <string name="smartiscan_kg_enter_password">输入密码</string>
+    <string name="smartiscan_kg_wrong_password">密码错误</string>
+    <string name="smartiscan_kg_enter_pattern">绘制图案</string>
+    <string name="smartiscan_kg_wrong_pattern">图案错误</string>
+    <string name="smartiscan_kg_reboot_tip">重启后需解锁手机使用全部功能</string>
+    <string name="smartiscan_kg_emergency_dial">紧急拨号</string>
+    <plurals name="smartiscan_kg_try_later">
+        <item quantity="one">%d 秒后重试</item>
+        <item quantity="other">%d 秒后重试</item>
+    </plurals>
+    <plurals name="smartiscan_kg_try_later_minute">
+        <item quantity="one">%d 分钟后重试</item>
+        <item quantity="other">%d 分钟后重试</item>
+    </plurals>
+</resources>

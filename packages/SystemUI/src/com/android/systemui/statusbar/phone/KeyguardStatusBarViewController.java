@@ -728,7 +728,10 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
             mView.setTranslationX(0);
         }
 
-        if (mKeyguardStateController.isPrimaryBouncerShowing() && Flags.bouncerUiRevamp()) {
+        // Smartiscan P1.4: A11 keeps the status bar on its unlock pages.
+        if (mKeyguardStateController.isPrimaryBouncerShowing() && Flags.bouncerUiRevamp()
+                && !org.smartiscan.systemui.adapter.KeyguardCache.INSTANCE.getState().getValue()
+                        .getActive()) {
             newAlpha = 0.0f;
         }
 

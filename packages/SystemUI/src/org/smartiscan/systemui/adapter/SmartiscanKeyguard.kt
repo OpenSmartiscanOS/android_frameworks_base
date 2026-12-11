@@ -48,6 +48,8 @@ data class KeyguardSnapshot(
     val lightWallpaper: Boolean = false,
     /** A11 BlurView levels of [wallpaper] (1/8 thumbnail, StackBlur radius 1..25). */
     val blur: org.smartiscan.systemui.KeyguardBlurLevels? = null,
+    /** A11 unlock page art (keypad, dots); null keeps the native unlock pages. */
+    val security: org.smartiscan.systemui.KeyguardSecurityStyle? = null,
 ) {
     val active: Boolean get() = style != null
 }
@@ -75,6 +77,7 @@ class KeyguardRuntime @Inject constructor(
     private var active = false // worker only
     private var started = false
     private var style: KeyguardStyle? = null // worker only
+    private var security: org.smartiscan.systemui.KeyguardSecurityStyle? = null // worker only
     private var wallpaper: Bitmap? = null // worker only
     private var light = false // worker only
     private var blur: org.smartiscan.systemui.KeyguardBlurLevels? = null // worker only
@@ -124,6 +127,7 @@ class KeyguardRuntime @Inject constructor(
             }
             activate()
             style = loadStyle()
+            security = loadSecurity()
             loadWallpaper()
             publish()
         }
@@ -150,6 +154,7 @@ class KeyguardRuntime @Inject constructor(
         ThemeManager.from(context).removeListener(themeListener)
         WallpaperManager.getInstance(context).removeOnColorsChangedListener(wallpaperListener)
         style = null
+        security = null
         wallpaper = null
         blur = null
     }
@@ -169,6 +174,26 @@ class KeyguardRuntime @Inject constructor(
         val bold = if (manager.getFont("font.ui.bold", Fonts.WEIGHT_BOLD) != null)
             Fonts.typeface(context, Fonts.WEIGHT_BOLD) else Typeface.DEFAULT_BOLD
         return KeyguardStyle(Design.scale(context), art.toMap(), regular, bold)
+    }
+
+    /** A11 easy password page art; all keys are needed, else the native PIN page stays. */
+    private fun loadSecurity(): org.smartiscan.systemui.KeyguardSecurityStyle? {
+        val manager = ThemeManager.from(context)
+        if (manager.current == null) return null
+        val art = mutableMapOf<String, Drawable.ConstantState>()
+        val keys = (0..9).map { "keyguard.keypad.$it" } + listOf("keyguard.keypad.delete", "keyguard.keypad.blank",
+            "keyguard.pin.dot_empty", "keyguard.pin.dot_full", "keyguard.pin.dot_error")
+        for (key in keys) art[key] = manager.getDrawable(key)?.constantState ?: return null
+        // Optional: without them the native pattern page stays.
+        for (key in listOf("keyguard.pattern.bg", "keyguard.pattern.dot_on", "keyguard.pattern.dot_wrong",
+                "keyguard.input.bg")) {
+            manager.getDrawable(key)?.constantState?.let { art[key] = it }
+        }
+        val regular = if (manager.getFont("font.ui.regular", Fonts.WEIGHT_REGULAR) != null)
+            Fonts.typeface(context, Fonts.WEIGHT_REGULAR) else Typeface.DEFAULT
+        val bold = if (manager.getFont("font.ui.bold", Fonts.WEIGHT_BOLD) != null)
+            Fonts.typeface(context, Fonts.WEIGHT_BOLD) else Typeface.DEFAULT_BOLD
+        return org.smartiscan.systemui.KeyguardSecurityStyle(Design.scale(context), art.toMap(), bold, regular)
     }
 
     /**
@@ -266,7 +291,7 @@ class KeyguardRuntime @Inject constructor(
     private fun publish() {
         val userId = userTracker.userId
         val snapshot = if (active && style != null)
-            KeyguardSnapshot(userId, style, formatText(), wallpaper, light, blur)
+            KeyguardSnapshot(userId, style, formatText(), wallpaper, light, blur, security)
         else KeyguardSnapshot(userId)
         val ticket = request.get()
         main.execute {

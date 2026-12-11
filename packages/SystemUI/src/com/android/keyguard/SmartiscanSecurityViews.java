@@ -1,0 +1,62 @@
+/*
+ * Smartiscan P1.4: which unlock pages are A11 pages, and building them.
+ */
+package com.android.keyguard;
+
+import android.content.Context;
+
+import com.android.keyguard.KeyguardSecurityModel.SecurityMode;
+
+import org.smartiscan.systemui.KeyguardSecurityStyle;
+import org.smartiscan.systemui.adapter.KeyguardCache;
+
+final class SmartiscanSecurityViews {
+    private SmartiscanSecurityViews() {}
+
+    private static KeyguardSecurityStyle style() {
+        return KeyguardCache.INSTANCE.getState().getValue().getSecurity();
+    }
+
+    /** The A11 lockscreen is active and has the art for [mode]. Main thread, memory only. */
+    static boolean handles(SecurityMode mode) {
+        KeyguardSecurityStyle style = style();
+        if (style == null || !KeyguardCache.INSTANCE.getState().getValue().getActive()) return false;
+        if (mode == SecurityMode.PIN) return true;
+        if (mode == SecurityMode.Password) return style.getPasswordReady();
+        // A11 has only the 3 x 3 pattern; other Lineage sizes keep the native page.
+        if (mode == SecurityMode.Pattern) {
+            return style.getPatternReady() && sPatternSize == 3;
+        }
+        return false;
+    }
+
+    /** Lineage pattern size of the current user, refreshed when a pattern page is requested. */
+    static byte sPatternSize = 3;
+
+    static boolean isSmartiscan(KeyguardInputViewController<?> controller) {
+        return controller instanceof SmartiscanPinViewController
+                || controller instanceof SmartiscanPatternViewController
+                || controller instanceof SmartiscanPasswordViewController;
+    }
+
+    /** A cached A11 page still uses the current theme style. */
+    static boolean isCurrent(KeyguardInputViewController<?> controller) {
+        if (controller instanceof SmartiscanPinViewController) {
+            return ((SmartiscanPinViewController) controller).style() == style();
+        }
+        if (controller instanceof SmartiscanPatternViewController) {
+            return ((SmartiscanPatternViewController) controller).style() == style();
+        }
+        if (controller instanceof SmartiscanPasswordViewController) {
+            return ((SmartiscanPasswordViewController) controller).style() == style();
+        }
+        return true;
+    }
+
+    static KeyguardInputView create(SecurityMode mode, Context context) {
+        if (!handles(mode)) return null;
+        if (mode == SecurityMode.Pattern) return new SmartiscanPatternView(context, style());
+        if (mode == SecurityMode.Password) return new SmartiscanPasswordView(context, style());
+        return new SmartiscanPinView(context, style());
+    }
+}

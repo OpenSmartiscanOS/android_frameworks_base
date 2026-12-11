@@ -197,7 +197,11 @@ object KeyguardRootViewBinder {
                     }
 
                     launch("$TAG#alpha") {
-                        viewModel.alpha(viewState).collect { alpha ->
+                        viewModel.alpha(viewState).collect { nativeAlpha ->
+                            // Smartiscan P1.4: the A11 page slides over the desktop without fading
+                            // while its swipe keeps the surface behind visible.
+                            val alpha = if (org.smartiscan.systemui.adapter.SmartiscanKeyguardTouch
+                                    .surfaceSwipe) 1f else nativeAlpha
                             view.alpha = alpha
                             childViews[burnInLayerId]?.alpha = alpha
                             childViews[sliceViewId]?.alpha = alpha

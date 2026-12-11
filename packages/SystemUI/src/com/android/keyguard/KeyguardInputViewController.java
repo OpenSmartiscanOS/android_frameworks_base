@@ -283,6 +283,11 @@ public abstract class KeyguardInputViewController<T extends KeyguardInputView>
             mSecureLockDeviceViewModelFactory = secureLockDeviceViewModelFactory;
         }
 
+        /** Smartiscan P1.4: Lineage pattern size (A11 pages are 3 x 3 only). */
+        public byte smartiscanPatternSize() {
+            return mLockPatternUtils.getLockPatternSize(mSelectedUserInteractor.getSelectedUserId());
+        }
+
         /** Create a new {@link KeyguardInputViewController}. */
         public KeyguardInputViewController create(KeyguardInputView keyguardInputView,
                 SecurityMode securityMode, KeyguardSecurityCallback keyguardSecurityCallback) {
@@ -297,6 +302,30 @@ public abstract class KeyguardInputViewController<T extends KeyguardInputView>
                         mSelectedUserInteractor, securityMode, keyguardSecurityCallback,
                         emergencyButtonController, mMessageAreaControllerFactory, mFeatureFlags,
                         mBouncerHapticPlayer);
+            }
+            // Smartiscan P1.4: A11 unlock pages on the native verification controllers.
+            if (keyguardInputView instanceof SmartiscanPinView) {
+                return new SmartiscanPinViewController((SmartiscanPinView) keyguardInputView,
+                        mKeyguardUpdateMonitor, securityMode, mLockPatternUtils,
+                        keyguardSecurityCallback, mMessageAreaControllerFactory, mLatencyTracker,
+                        mFalsingCollector, emergencyButtonController, mFeatureFlags,
+                        mSelectedUserInteractor, mBouncerHapticPlayer, mUserActivityNotifier,
+                        mLockPatternCheckerWrapper);
+            }
+            if (keyguardInputView instanceof SmartiscanPasswordView) {
+                return new SmartiscanPasswordViewController(
+                        (SmartiscanPasswordView) keyguardInputView, mKeyguardUpdateMonitor,
+                        securityMode, mLockPatternUtils, keyguardSecurityCallback,
+                        mMessageAreaControllerFactory, mLatencyTracker, mFalsingCollector,
+                        emergencyButtonController, mFeatureFlags, mSelectedUserInteractor,
+                        mBouncerHapticPlayer, mUserActivityNotifier, mLockPatternCheckerWrapper);
+            }
+            if (keyguardInputView instanceof SmartiscanPatternView) {
+                return new SmartiscanPatternViewController(
+                        (SmartiscanPatternView) keyguardInputView, mKeyguardUpdateMonitor,
+                        securityMode, mLockPatternUtils, keyguardSecurityCallback, mLatencyTracker,
+                        mFalsingCollector, emergencyButtonController, mMessageAreaControllerFactory,
+                        mFeatureFlags, mSelectedUserInteractor, mBouncerHapticPlayer);
             }
             if (keyguardInputView instanceof KeyguardPatternView) {
                 return new KeyguardPatternViewController((KeyguardPatternView) keyguardInputView,

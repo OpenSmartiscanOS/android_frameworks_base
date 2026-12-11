@@ -102,8 +102,20 @@ public class KeyguardSecurityViewFlipperController
     void getSecurityView(SecurityMode securityMode,
             KeyguardSecurityCallback keyguardSecurityCallback,
             OnViewInflatedCallback onViewInflatedCallback) {
+        if (securityMode == SecurityMode.Pattern) {
+            SmartiscanSecurityViews.sPatternSize = mKeyguardSecurityViewControllerFactory
+                    .smartiscanPatternSize();
+        }
+        boolean smartiscan = SmartiscanSecurityViews.handles(securityMode);
         for (KeyguardInputViewController<KeyguardInputView> child : mChildren) {
             if (child.getSecurityMode() == securityMode) {
+                // Smartiscan P1.4: drop a cached page of the other kind (switch or theme changed).
+                if (SmartiscanSecurityViews.isSmartiscan(child) != smartiscan
+                        || !SmartiscanSecurityViews.isCurrent(child)) {
+                    mView.removeView(mView.getChildAt(child.getIndexIn(mView)));
+                    mChildren.remove(child);
+                    break;
+                }
                 onViewInflatedCallback.onViewInflated(child);
                 return;
             }
@@ -130,6 +142,27 @@ public class KeyguardSecurityViewFlipperController
      */
     private void asynchronouslyInflateView(SecurityMode securityMode,
             KeyguardSecurityCallback keyguardSecurityCallback) {
+        // Smartiscan P1.4: the A11 page is built in code (no XML) and gets its controller from the
+        // native factory, which recognizes the Smartiscan view classes.
+        KeyguardInputView smartiscan = SmartiscanSecurityViews.create(securityMode, mView.getContext());
+        if (smartiscan != null) {
+            mView.addView(smartiscan);
+            mSecurityModeInProgress.remove(securityMode);
+            KeyguardInputViewController<KeyguardInputView> childController =
+                    mKeyguardSecurityViewControllerFactory.create(
+                            smartiscan, securityMode, keyguardSecurityCallback);
+            childController.init();
+            mChildren.add(childController);
+            List<OnViewInflatedCallback> callbacks;
+            synchronized (mOnViewInflatedListeners) {
+                callbacks = new ArrayList<>(mOnViewInflatedListeners);
+                mOnViewInflatedListeners.clear();
+            }
+            for (OnViewInflatedCallback callback : callbacks) {
+                callback.onViewInflated(childController);
+            }
+            return;
+        }
         int layoutId = mFeatureFlags.isEnabled(LOCKSCREEN_ENABLE_LANDSCAPE)
                 ? getLayoutIdFor(securityMode) : getLegacyLayoutIdFor(securityMode);
         if (layoutId != 0) {

@@ -82,6 +82,9 @@ class SmartiscanKeyguardSection @Inject constructor(
     private val bouncerInteractor: PrimaryBouncerInteractor,
     private val keyguardStateController: KeyguardStateController,
     private val cameraGestureHelper: dagger.Lazy<CameraGestureHelper>,
+    private val keyguardViewMediator: dagger.Lazy<com.android.systemui.keyguard.KeyguardViewMediator>,
+    private val unlockAnimationController:
+        dagger.Lazy<com.android.systemui.keyguard.KeyguardUnlockAnimationController>,
     @Application private val scope: CoroutineScope,
 ) : KeyguardSection() {
     private var job: Job? = null
@@ -106,7 +109,23 @@ class SmartiscanKeyguardSection @Inject constructor(
         override fun onUnlockPageSettled(shown: Boolean) {
             bouncerInteractor.setPanelExpansion(if (shown) 0f else 1f)
         }
+        override fun onSlideStart() {
+            SmartiscanKeyguardTouch.surfaceSwipe = true
+            keyguardViewMediator.get().showSurfaceBehindKeyguard()
+        }
+        override fun onSlideCancelled() {
+            if (!SmartiscanKeyguardTouch.surfaceSwipe) return
+            SmartiscanKeyguardTouch.surfaceSwipe = false
+            unlockAnimationController.get().smartiscanCancelSwipe()
+        }
         override fun onUnlock() {
+            val mediator = keyguardViewMediator.get()
+            if (SmartiscanKeyguardTouch.surfaceSwipe && mediator.requestedShowSurfaceBehindKeyguard()) {
+                SmartiscanKeyguardTouch.surfaceSwipe = false
+                mediator.exitKeyguardAndFinishSurfaceBehindRemoteAnimation(/* showKeyguard= */ false)
+                return
+            }
+            SmartiscanKeyguardTouch.surfaceSwipe = false
             // Not secure: show() finds no security screen and finishes the keyguard.
             bouncerInteractor.show(/* isScrimmed= */ true, "SmartiscanKeyguard#unlock")
         }
@@ -197,8 +216,10 @@ class SmartiscanKeyguardSection @Inject constructor(
                         SmartiscanKeyguardTouch.host = host
                     }
                     // Keyguard shown again (camera closed, relock): A11 main page.
-                    if (step.transitionState == TransitionState.STARTED && to == KeyguardState.LOCKSCREEN &&
-                            step.from != KeyguardState.PRIMARY_BOUNCER) host?.reset()
+                    // From the unlock page too (cancel, back, falsing): A11 slides back to the main page.
+                    if (step.transitionState == TransitionState.STARTED && to == KeyguardState.LOCKSCREEN) {
+                        host?.reset()
+                    }
                     holder.visibility = if (hiddenByState) View.INVISIBLE else View.VISIBLE
                     // The camera curtain stays until the camera occludes the keyguard (or it is gone).
                     cameraLayer?.visibility = if (step.transitionState == TransitionState.FINISHED &&
@@ -277,6 +298,8 @@ object SmartiscanKeyguardTouch {
     internal var host: KeyguardHostLayout? = null
     internal var awake = false
     internal var bouncer = false
+    /** A non-secure A11 swipe asked for the surface behind (KeyguardUnlockAnimationController). */
+    @JvmStatic var surfaceSwipe = false
     private var owning = false
 
     @JvmStatic

@@ -690,8 +690,51 @@ public class KeyguardSecurityContainer extends ConstraintLayout {
         setupViewMode();
     }
 
+    // Smartiscan P1.4: A11 unlock pages use the whole window (their own design px layout); the native
+    // status bar, top margin and bottom inset paddings are saved here and restored for native pages.
+    private int[] mSmartiscanSavedPadding;
+    private int[] mSmartiscanSavedFlipperPadding;
+
+    boolean isSmartiscanFullScreen() {
+        return mSmartiscanSavedPadding != null;
+    }
+
+    void setSmartiscanFullScreen(boolean fullScreen) {
+        View flipper = findViewById(R.id.view_flipper);
+        if (fullScreen == (mSmartiscanSavedPadding != null)) return;
+        if (fullScreen) {
+            mSmartiscanSavedPadding = new int[] {getPaddingLeft(), getPaddingTop(), getPaddingRight(),
+                    getPaddingBottom()};
+            setPadding(0, 0, 0, 0);
+            if (flipper != null) {
+                mSmartiscanSavedFlipperPadding = new int[] {flipper.getPaddingLeft(),
+                        flipper.getPaddingTop(), flipper.getPaddingRight(), flipper.getPaddingBottom()};
+                flipper.setPadding(0, 0, 0, 0);
+            }
+        } else {
+            int[] p = mSmartiscanSavedPadding;
+            mSmartiscanSavedPadding = null;
+            setPadding(p[0], p[1], p[2], p[3]);
+            if (flipper != null && mSmartiscanSavedFlipperPadding != null) {
+                int[] f = mSmartiscanSavedFlipperPadding;
+                flipper.setPadding(f[0], f[1], f[2], f[3]);
+            }
+            mSmartiscanSavedFlipperPadding = null;
+            requestApplyInsets();
+        }
+    }
+
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+        if (mSmartiscanSavedPadding != null) {
+            // Keep the native bottom inset for when a native page comes back.
+            int bottomInset = insets.getInsetsIgnoringVisibility(systemBars()).bottom;
+            int imeInset = insets.getInsets(ime()).bottom;
+            int inset = max(bottomInset, imeInset);
+            mSmartiscanSavedPadding[3] = max(inset, getContext().getResources()
+                    .getDimensionPixelSize(R.dimen.keyguard_security_view_bottom_margin));
+            return insets.inset(0, 0, 0, inset);
+        }
 
         // Consume bottom insets because we're setting the padding locally (for IME and navbar.)
         int bottomInset = insets.getInsetsIgnoringVisibility(systemBars()).bottom;

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.4 stage 3 (A11 KeyguardSmartisan forbid_cancel, description_delete, please_enter_*, easy_password_wrong,
+     kg_wrong_pattern, notify_keystore_lock, kg_pattern_try_later(_minute), easy_password_btn_emergency). -->
+<resources>
+    <string name="smartiscan_kg_cancel">Cancel</string>
+    <string name="smartiscan_kg_delete">delete</string>
+    <string name="smartiscan_kg_enter_password">Enter Password</string>
+    <string name="smartiscan_kg_wrong_password">Incorrect Password</string>
+    <string name="smartiscan_kg_enter_pattern">Draw Your Pattern</string>
+    <string name="smartiscan_kg_wrong_pattern">Wrong Pattern</string>
+    <string name="smartiscan_kg_reboot_tip">Please unlock the phone after restarting to use all functions</string>
+    <string name="smartiscan_kg_emergency_dial">EMG Dial</string>
+    <plurals name="smartiscan_kg_try_later">
+        <item quantity="one">Try Again in %d Second</item>
+        <item quantity="other">Try Again in %d Seconds</item>
+    </plurals>
+    <plurals name="smartiscan_kg_try_later_minute">
+        <item quantity="one">Try Again in %d Minute</item>
+        <item quantity="other">Try Again in %d Minutes</item>
+    </plurals>
+</resources>

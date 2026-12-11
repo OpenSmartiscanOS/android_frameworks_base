@@ -614,7 +614,13 @@ constructor(
         // visible because we're unlocking), then we're in the middle of a swipe-to-unlock touch
         // gesture and the surface behind the keyguard should be made visible so that we can animate
         // it in.
-        if (requestedShowSurfaceBehindKeyguard) {
+        if (requestedShowSurfaceBehindKeyguard &&
+                org.smartiscan.systemui.adapter.SmartiscanKeyguardTouch.surfaceSwipe) {
+            // Smartiscan P1.4: the A11 lockscreen slides away over the desktop, which is fully
+            // visible and still under the fading black alpha_layer (A11 KeyguardHostView).
+            surfaceBehindAlpha = 1f
+            setSurfaceBehindAppearAmount(1f)
+        } else if (requestedShowSurfaceBehindKeyguard) {
             // If we're flinging to dismiss here, it means the touch gesture ended in a fling during
             // the time it takes the keyguard exit animation to start. This is an edge case race
             // condition, which we handle by just playing a canned animation on the now-visible
@@ -686,6 +692,12 @@ constructor(
         if (!playingCannedUnlockAnimation) {
             finishKeyguardExitRemoteAnimationIfReachThreshold()
         }
+    }
+
+    /** Smartiscan P1.4: the A11 swipe sprang back; re-show the keyguard over the surface behind. */
+    fun smartiscanCancelSwipe() {
+        keyguardViewMediator.get().hideSurfaceBehindKeyguard()
+        fadeOutSurfaceBehind()
     }
 
     /**

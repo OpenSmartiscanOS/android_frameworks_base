@@ -49,6 +49,10 @@ interface KeyguardHostCallbacks {
     fun onUnlockPageProgress(progress: Float)
     /** Secure swipe finished: the unlock page stays ([shown]) or is hidden again. */
     fun onUnlockPageSettled(shown: Boolean)
+    /** Non-secure swipe started: show what is behind the keyguard (A11 shows the desktop). */
+    fun onSlideStart()
+    /** Non-secure swipe sprang back. */
+    fun onSlideCancelled()
     /** Non-secure swipe finished off screen: dismiss the keyguard. */
     fun onUnlock()
     fun onLaunchCamera()
@@ -192,6 +196,7 @@ class KeyguardHostLayout(
             if (offY > 0 && page != Page.CAMERA) {
                 state = 2
                 secureSlide = callbacks.isSecure()
+                if (!secureSlide) callbacks.onSlideStart()
                 main.pressZoom(false)
             } else if (abs(offX) > deadX) {
                 state = 6
@@ -308,6 +313,8 @@ class KeyguardHostLayout(
                         if (!unlock) { blurLayer?.setProgress(0f); main.setShowTimeProgress(0f) }
                     } else if (unlock) {
                         callbacks.onUnlock()
+                    } else {
+                        callbacks.onSlideCancelled()
                     }
                 }
             })

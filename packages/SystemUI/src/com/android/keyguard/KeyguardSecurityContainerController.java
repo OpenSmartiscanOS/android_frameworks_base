@@ -799,7 +799,15 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
             SysUiStatsLog.write(SysUiStatsLog.KEYGUARD_BOUNCER_STATE_CHANGED, state);
 
 
-            getCurrentSecurityController(controller -> controller.onResume(reason));
+            getCurrentSecurityController(controller -> {
+                // Smartiscan P1.4: the cached page may have been rebuilt as (or from) an A11 page.
+                if (SmartiscanSecurityViews.isSmartiscan(controller)
+                        != mView.isSmartiscanFullScreen()) {
+                    mSecurityViewFlipperController.show(controller);
+                    mView.setSmartiscanFullScreen(SmartiscanSecurityViews.isSmartiscan(controller));
+                }
+                controller.onResume(reason);
+            });
         }
         mView.onResume(
                 mSecurityModel.getSecurityMode(mSelectedUserInteractor.getSelectedUserId()),
@@ -1165,6 +1173,8 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
                 newView -> {
                     newView.onResume(KeyguardSecurityView.VIEW_REVEALED);
                     mSecurityViewFlipperController.show(newView);
+                    // Smartiscan P1.4: A11 unlock pages are laid out on the whole window.
+                    mView.setSmartiscanFullScreen(SmartiscanSecurityViews.isSmartiscan(newView));
                     configureMode();
                     mKeyguardSecurityCallback.onSecurityModeChanged(
                             securityMode, newView != null && newView.needsInput());
@@ -1377,6 +1387,12 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
      * @param fraction amount of the screen that should show.
      */
     public void setExpansion(float fraction) {
+        if (mView.isSmartiscanFullScreen()) {
+            // Smartiscan P1.4 (A11 setUnlockViewOffsetY): alpha = p, y = 0.2 * H * (1 - p).
+            setAlpha(MathUtils.constrain(1 - fraction, 0f, 1f));
+            mView.setTranslationY(0.2f * mView.getHeight() * MathUtils.constrain(fraction, 0f, 1f));
+            return;
+        }
         float scaledFraction = BouncerPanelExpansionCalculator.showBouncerProgress(fraction);
         setAlpha(MathUtils.constrain(1 - scaledFraction, 0f, 1f));
         mView.setTranslationY(scaledFraction * mTranslationY);
