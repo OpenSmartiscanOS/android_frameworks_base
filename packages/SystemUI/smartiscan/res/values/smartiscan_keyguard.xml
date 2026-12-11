@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.4 keyguard main page (A11 KeyguardSmartisan small_tools, camera, values_am_pm_*, jan..dec, kg_date_space, day_symb). -->
+<resources>
+    <string name="smartiscan_kg_widget">Gadget</string>
+    <string name="smartiscan_kg_camera">Camera</string>
+    <string name="smartiscan_kg_am">AM</string>
+    <string name="smartiscan_kg_pm">PM</string>
+    <string name="smartiscan_kg_date_space" translatable="false">"."</string>
+    <string name="smartiscan_kg_day_symbol" translatable="false">""</string>
+    <string-array name="smartiscan_kg_months" translatable="false">
+        <item>Jan</item>
+        <item>Feb</item>
+        <item>Mar</item>
+        <item>Apr</item>
+        <item>May</item>
+        <item>Jun</item>
+        <item>Jul</item>
+        <item>Aug</item>
+        <item>Sept</item>
+        <item>Oct</item>
+        <item>Nov</item>
+        <item>Dec</item>
+    </string-array>
+</resources>

@@ -168,6 +168,8 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
     private final OccludedToLockscreenTransitionViewModel mOccludedToLockscreenTransitionViewModel;
     private final DreamViewModel mDreamViewModel;
     private final KeyguardInteractor mKeyguardInteractor;
+    /** Smartiscan P1.4: A11 clock and notification icons while the A11 lockscreen is active. */
+    private final org.smartiscan.systemui.adapter.KeyguardStatusBar mSmartiscanStatusBar;
 
     @Nullable private ComposeView mBatteryComposeView;
     private ViewGroup mSystemIconsContainer;
@@ -392,7 +394,8 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
             GoneToGlanceableHubTransitionViewModel goneToGlanceableHubTransitionViewModel,
             OccludedToLockscreenTransitionViewModel occludedToLockscreenTransitionViewModel,
             DreamViewModel dreamViewModel,
-            KeyguardInteractor keyguardInteractor
+            KeyguardInteractor keyguardInteractor,
+            org.smartiscan.systemui.adapter.KeyguardStatusBar smartiscanStatusBar
     ) {
         super(view);
         mCoroutineDispatcher = dispatcher;
@@ -429,6 +432,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
         mOccludedToLockscreenTransitionViewModel = occludedToLockscreenTransitionViewModel;
         mDreamViewModel = dreamViewModel;
         mKeyguardInteractor = keyguardInteractor;
+        mSmartiscanStatusBar = smartiscanStatusBar;
 
         mFirstBypassAttempt = mKeyguardBypassController.getBypassEnabled();
         if (!SceneContainerFlag.isEnabled()) {
@@ -473,6 +477,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
 
     @Override
     protected void onViewAttached() {
+        mSmartiscanStatusBar.bind(mView, mView.findViewById(R.id.keyguard_carrier_text));
         if (SceneContainerFlag.isEnabled()) {
             mKeyguardStateControllerCallback.onKeyguardFadingAwayChanged();
             mKeyguardStateController.addCallback(mKeyguardStateControllerCallback);
@@ -570,6 +575,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
 
     @Override
     protected void onViewDetached() {
+        mSmartiscanStatusBar.unbind();
         mSystemIconsContainer.setOnHoverListener(null);
         mConfigurationController.removeCallback(mConfigurationListener);
         mAnimationScheduler.removeCallback(mAnimationCallback);

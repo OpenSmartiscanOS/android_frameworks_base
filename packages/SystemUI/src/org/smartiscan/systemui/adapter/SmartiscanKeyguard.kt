@@ -1,0 +1,276 @@
+package org.smartiscan.systemui.adapter
+
+import android.app.WallpaperManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.text.format.DateFormat
+import android.util.Log
+import com.android.systemui.CoreStartable
+import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.settings.UserTracker
+import java.io.PrintWriter
+import java.util.Calendar
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+import javax.inject.Inject
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.smartiscan.sdk.theme.ThemeManager
+import org.smartiscan.systemui.KeyguardStyle
+import org.smartiscan.systemui.KeyguardText
+import org.smartiscan.systemui.R
+import org.smartiscan.ui.Design
+import org.smartiscan.ui.Fonts
+
+/** Published on the main thread; keyguard views read only this. */
+data class KeyguardSnapshot(
+    val userId: Int = -1,
+    /** smartiscan_keyguard on and every main page asset present: the Smartiscan blueprint applies. */
+    val style: KeyguardStyle? = null,
+    val text: KeyguardText? = null,
+    val wallpaper: Bitmap? = null,
+    /** A11 BitmapGaussianBlur theme 1 for the clock strip (dark text). */
+    val lightWallpaper: Boolean = false,
+) {
+    val active: Boolean get() = style != null
+}
+
+object KeyguardCache {
+    internal val mutable = MutableStateFlow(KeyguardSnapshot())
+    val state = mutable.asStateFlow()
+}
+
+/**
+ * P1.4 keyguard runtime. Settings, theme, wallpaper decode and date formatting run on the worker; the
+ * keyguard draw and touch paths only read [KeyguardCache].
+ */
+@SysUISingleton
+class KeyguardRuntime @Inject constructor(
+    private val context: Context,
+    private val userTracker: UserTracker,
+    @Main private val main: Executor,
+) : CoreStartable {
+    private val worker = Executors.newSingleThreadExecutor { job ->
+        Thread(job, "SmartiscanKeyguard").apply { isDaemon = true }
+    }
+    private val request = AtomicLong()
+    private var resolver: android.content.ContentResolver? = null // worker only
+    private var active = false // worker only
+    private var started = false
+    private var style: KeyguardStyle? = null // worker only
+    private var wallpaper: Bitmap? = null // worker only
+    private var light = false // worker only
+    private val observer = object : ContentObserver(null) {
+        override fun onChange(selfChange: Boolean) { reload() }
+    }
+    private val timeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { worker.execute { publishText() } }
+    }
+    private val themeListener by lazy { ThemeManager.ThemeListener { reload() } }
+    private val wallpaperListener = WallpaperManager.OnColorsChangedListener { _, which ->
+        if (which and (WallpaperManager.FLAG_LOCK or WallpaperManager.FLAG_SYSTEM) != 0) {
+            worker.execute { if (active) { loadWallpaper(); publish() } }
+        }
+    }
+    private val userCallback = object : UserTracker.Callback {
+        override fun onUserChanging(newUser: Int, userContext: Context) {
+            request.incrementAndGet()
+            KeyguardCache.mutable.value = KeyguardSnapshot()
+        }
+        override fun onUserChanged(newUser: Int, userContext: Context) { reload() }
+    }
+
+    override fun start() {
+        if (started || !SmartiscanLibraries.present) return
+        started = true
+        userTracker.addCallback(userCallback, main)
+        reload()
+    }
+
+    private fun reload() {
+        val ticket = request.incrementAndGet()
+        worker.execute {
+            if (ticket != request.get()) return@execute
+            val userResolver = userTracker.userContext.contentResolver
+            if (resolver !== userResolver) {
+                resolver?.unregisterContentObserver(observer)
+                resolver = userResolver
+                userResolver.registerContentObserver(Settings.Secure.getUriFor(SWITCH), false, observer)
+            }
+            // default on; 0 = native A16 lockscreen
+            val enabled = Settings.Secure.getInt(userResolver, SWITCH, 1) == 1
+            if (!enabled) {
+                deactivate()
+                publish()
+                return@execute
+            }
+            activate()
+            style = loadStyle()
+            loadWallpaper()
+            publish()
+        }
+    }
+
+    private fun activate() {
+        if (active) return
+        active = true
+        context.registerReceiver(timeReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_LOCALE_CHANGED)
+        }, Context.RECEIVER_EXPORTED)
+        ThemeManager.from(context).addListener(worker, themeListener)
+        WallpaperManager.getInstance(context).addOnColorsChangedListener(wallpaperListener,
+            Handler(Looper.getMainLooper()))
+    }
+
+    private fun deactivate() {
+        if (!active) return
+        active = false
+        context.unregisterReceiver(timeReceiver)
+        ThemeManager.from(context).removeListener(themeListener)
+        WallpaperManager.getInstance(context).removeOnColorsChangedListener(wallpaperListener)
+        style = null
+        wallpaper = null
+    }
+
+    private fun loadStyle(): KeyguardStyle? {
+        val manager = ThemeManager.from(context)
+        if (manager.current == null) return null
+        val art = mutableMapOf<String, Drawable.ConstantState>()
+        for (k in listOf("goto_widget", "goto_widget_dark", "goto_camera", "goto_camera_dark")) {
+            val key = "keyguard.main.$k"
+            art[key] = manager.getDrawable(key)?.constantState ?: return null
+        }
+        val regular = if (manager.getFont("font.ui.regular", Fonts.WEIGHT_REGULAR) != null)
+            Fonts.typeface(context, Fonts.WEIGHT_REGULAR) else Typeface.DEFAULT
+        val bold = if (manager.getFont("font.ui.bold", Fonts.WEIGHT_BOLD) != null)
+            Fonts.typeface(context, Fonts.WEIGHT_BOLD) else Typeface.DEFAULT_BOLD
+        return KeyguardStyle(Design.scale(context), art.toMap(), regular, bold)
+    }
+
+    /**
+     * Lock wallpaper (system wallpaper when none is set for the lock screen), decoded near screen size. A live
+     * wallpaper has no file: nothing is drawn and the native wallpaper shows through.
+     */
+    private fun loadWallpaper() {
+        wallpaper = null
+        light = false
+        val wm = WallpaperManager.getInstance(userTracker.userContext)
+        val fd = try {
+            wm.getWallpaperFile(WallpaperManager.FLAG_LOCK) ?: wm.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "wallpaper file: $e"); null
+        } ?: return
+        fd.use {
+            val dm = context.resources.displayMetrics
+            val target = maxOf(dm.widthPixels, dm.heightPixels)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, bounds)
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= target) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            wallpaper = try {
+                BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, opts)
+            } catch (e: OutOfMemoryError) {
+                Log.w(TAG, "wallpaper decode: $e"); null
+            }
+        }
+        light = wallpaper?.let { isLightClockStrip(it) } ?: false
+    }
+
+    /**
+     * A11 BitmapGaussianBlur.getWallpaperTheme over the clock strip (screen bottom - 129 .. - 39 px design,
+     * centre-cropped), scaled to width/10 x 20: mean 0.21R + 0.72G + 0.07B >= 192 is light.
+     * TODO(P1.4 8.1): A11 may compute an empty strip (integer division) and always report dark; verify.
+     */
+    private fun isLightClockStrip(b: Bitmap): Boolean {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        if (w <= 0 || h <= 0) return false
+        val scale = maxOf(w.toFloat() / b.width, h.toFloat() / b.height)
+        val left = (b.width - w / scale) / 2
+        val top = (b.height - h / scale) / 2
+        val s = Design.scale(context)
+        val y0 = top + (h - 129f * s) / scale
+        val y1 = top + (h - 39f * s) / scale
+        val small = Bitmap.createBitmap(maxOf(1, w / 10), 20, Bitmap.Config.ARGB_8888)
+        Canvas(small).drawBitmap(b, Rect(left.roundToInt(), y0.roundToInt(),
+            (left + w / scale).roundToInt(), y1.roundToInt()), Rect(0, 0, small.width, small.height), null)
+        var sum = 0.0
+        val px = IntArray(small.width * small.height)
+        small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+        for (c in px) sum += 0.21 * ((c shr 16) and 255) + 0.72 * ((c shr 8) and 255) + 0.07 * (c and 255)
+        small.recycle()
+        return sum / px.size >= 192
+    }
+
+    /** A11 KeyguardUtils.getDateString / KeyguardHostView.updateTimeDate. Worker only. */
+    private fun formatText(): KeyguardText {
+        val userContext = userTracker.userContext
+        val res = context.resources
+        val now = Calendar.getInstance()
+        val is24 = DateFormat.is24HourFormat(userContext)
+        val time = DateFormat.format(if (is24) "kk:mm" else "hh:mm", now).toString()
+        val amPm = if (is24) null else res.getString(
+            if (now.get(Calendar.AM_PM) == Calendar.AM) R.string.smartiscan_kg_am else R.string.smartiscan_kg_pm)
+        val weekDay = DateFormat.format("E", now).toString()
+        val month = now.get(Calendar.MONTH) + 1
+        val monthText = res.getStringArray(R.array.smartiscan_kg_months)[month - 1]
+        val day = now.get(Calendar.DAY_OF_MONTH)
+        // Numeric month strings (zh) pad the day to two digits: 12.06.
+        val dayText = if (day < 10 && monthText.toIntOrNull() == month) "0$day" else "$day"
+        val date = monthText + res.getString(R.string.smartiscan_kg_date_space) + dayText +
+            res.getString(R.string.smartiscan_kg_day_symbol)
+        return KeyguardText(time, amPm, weekDay, date)
+    }
+
+    private fun publishText() {
+        if (!active) return
+        val text = formatText()
+        val ticket = request.get()
+        main.execute {
+            if (ticket == request.get() && KeyguardCache.mutable.value.active)
+                KeyguardCache.mutable.value = KeyguardCache.mutable.value.copy(text = text)
+        }
+    }
+
+    private fun publish() {
+        val userId = userTracker.userId
+        val snapshot = if (active && style != null)
+            KeyguardSnapshot(userId, style, formatText(), wallpaper, light)
+        else KeyguardSnapshot(userId)
+        val ticket = request.get()
+        main.execute {
+            if (ticket == request.get() && userId == userTracker.userId) KeyguardCache.mutable.value = snapshot
+        }
+    }
+
+    override fun dump(pw: PrintWriter, args: Array<out String>) {
+        val s = KeyguardCache.state.value
+        pw.println("keyguard active=" + s.active + " user=" + s.userId + " text=" + s.text +
+            " wallpaper=" + s.wallpaper?.let { "${it.width}x${it.height}" } + " light=" + s.lightWallpaper)
+    }
+
+    companion object {
+        const val SWITCH = "smartiscan_keyguard"
+        private const val TAG = "SmartiscanKeyguard"
+    }
+}

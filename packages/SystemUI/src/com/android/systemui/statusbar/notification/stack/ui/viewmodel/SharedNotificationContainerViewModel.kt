@@ -383,6 +383,10 @@ constructor(
             )
             .dumpValue("isOnLockscreen")
 
+    /** Smartiscan P1.4: the A11 lockscreen is active (KeyguardCache, main thread). */
+    private val smartiscanKeyguard: Flow<Boolean> =
+        org.smartiscan.systemui.adapter.KeyguardCache.state.map { it.active }.distinctUntilChanged()
+
     /** Are we purely on the keyguard without the shade/qs? */
     val isOnLockscreenWithoutShade: Flow<Boolean> =
         combine(isOnLockscreen, isAnyExpanded) { isKeyguard, isAnyExpanded ->
@@ -756,6 +760,12 @@ constructor(
                     alphaForTransitionsAndShade
                 }
             }
+            // Smartiscan P1.4 (-11): A11 shows no notifications on the lockscreen itself, only in the shade.
+            .let { alpha ->
+                combine(alpha, isOnLockscreenWithoutShade, smartiscanKeyguard) { a, lockOnly, smt ->
+                    if (smt && lockOnly) 0f else a
+                }
+            }
             .distinctUntilChanged()
             .dumpWhileCollecting("keyguardAlpha")
     }
@@ -944,6 +954,7 @@ constructor(
                 availableHeight,
                 interactor.useExtraShelfSpace,
                 interactor.notificationStackChanged,
+                smartiscanKeyguard,
             ) { flows ->
                 val showLimitedNotifications = flows[0] as Boolean
                 val showUnlimitedNotifications = flows[1] as Boolean
@@ -952,7 +963,10 @@ constructor(
                 val useExtraShelfSpace = flows[4] as Boolean
 
                 if (!isUserInteracting) {
-                    if (showLimitedNotifications) {
+                    if (showLimitedNotifications && flows[6] as Boolean) {
+                        // Smartiscan P1.4 (-11): no notification rows on the A11 lockscreen.
+                        emit(0)
+                    } else if (showLimitedNotifications) {
                         emit(calculateSpace(availableHeight, useExtraShelfSpace))
                     } else if (showUnlimitedNotifications) {
                         // -1 means no limit

@@ -143,6 +143,8 @@ public class KeyguardStatusBarView extends RelativeLayout {
         mUserSwitcherContainer = findViewById(R.id.user_switcher_container);
         mIsPrivacyDotEnabled = mContext.getResources().getBoolean(R.bool.config_enablePrivacyDot);
         loadDimens();
+        // Smartiscan P1.4: hidden A11 clock row (shown by KeyguardStatusBarViewController).
+        org.smartiscan.systemui.adapter.KeyguardStatusBar.inflate(this);
     }
 
     /**
@@ -204,7 +206,8 @@ public class KeyguardStatusBarView extends RelativeLayout {
 
     private void updateKeyguardStatusBarHeight() {
         ViewGroup.LayoutParams lp = (ViewGroup.LayoutParams) getLayoutParams();
-        lp.height = getStatusBarHeaderHeightKeyguard(mContext);
+        lp.height = org.smartiscan.systemui.adapter.KeyguardStatusBar.height(
+                getStatusBarHeaderHeightKeyguard(mContext));
         setLayoutParams(lp);
     }
 

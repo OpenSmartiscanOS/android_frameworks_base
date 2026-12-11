@@ -1591,6 +1591,11 @@ public class StatusBarKeyguardViewManager implements RemoteInputController.Callb
         boolean keyguardWithGestureNav = (keyguardVisible && !mDozing && !mScreenOffAnimationPlaying
                 || showNavBarForPulsing)
                 && mGesturalNav;
+        if (keyguardVisible && org.smartiscan.systemui.adapter.KeyguardCache.INSTANCE.getState()
+                .getValue().getActive()) {
+            // Smartiscan P1.4: the A11 lockscreen and unlock pages have no navigation bar.
+            return mRemoteInputActive || mGlobalActionsVisible;
+        }
         return (!keyguardVisible && !hideWhileDozing && !mScreenOffAnimationPlaying
                 || primaryBouncerIsShowing()
                 || mRemoteInputActive

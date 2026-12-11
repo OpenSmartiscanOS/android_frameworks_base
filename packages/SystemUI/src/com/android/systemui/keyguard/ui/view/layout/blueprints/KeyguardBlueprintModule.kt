@@ -41,6 +41,20 @@ abstract class KeyguardBlueprintModule {
         splitShadeBlueprint: SplitShadeKeyguardBlueprint
     ): KeyguardBlueprint
 
+    // Smartiscan P1.4: A11 lockscreen blueprint and its runtime (switch smartiscan_keyguard).
+    @Binds
+    @IntoSet
+    abstract fun bindSmartiscanBlueprint(
+        blueprint: org.smartiscan.systemui.adapter.SmartiscanKeyguardBlueprint
+    ): KeyguardBlueprint
+
+    @Binds
+    @IntoMap
+    @ClassKey(org.smartiscan.systemui.adapter.KeyguardRuntime::class)
+    abstract fun bindSmartiscanKeyguardRuntime(
+        runtime: org.smartiscan.systemui.adapter.KeyguardRuntime
+    ): CoreStartable
+
     @Binds
     @IntoMap
     @ClassKey(KeyguardBlueprintInteractor::class)

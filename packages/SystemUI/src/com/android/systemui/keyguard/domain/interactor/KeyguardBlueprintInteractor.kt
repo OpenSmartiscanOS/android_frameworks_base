@@ -37,6 +37,8 @@ import com.android.systemui.shade.shared.model.ShadeMode
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 
@@ -62,8 +64,14 @@ constructor(
 
     /** Current BlueprintId */
     val blueprintId =
-        shadeModeInteractor.shadeMode.map { shadeMode ->
+        combine(
+            shadeModeInteractor.shadeMode,
+            // Smartiscan P1.4: the A11 lockscreen while smartiscan_keyguard is on and its art is present.
+            org.smartiscan.systemui.adapter.KeyguardCache.state.map { it.active }.distinctUntilChanged(),
+        ) { shadeMode, smartiscan ->
             when {
+                smartiscan && !SceneContainerFlag.isEnabled ->
+                    org.smartiscan.systemui.adapter.SmartiscanKeyguardBlueprint.ID
                 shadeMode is ShadeMode.Split && !SceneContainerFlag.isEnabled ->
                     SplitShadeKeyguardBlueprint.ID
                 else -> DefaultKeyguardBlueprint.DEFAULT
