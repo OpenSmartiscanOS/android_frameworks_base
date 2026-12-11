@@ -24,6 +24,10 @@ class KeyguardSecurityStyle(
     val boldFont: Typeface,
     val regularFont: Typeface,
 ) {
+    /** SIM confirm key, SIM dots and the input field art: the A11 SIM PIN / PUK pages can be used. */
+    val simReady: Boolean get() = listOf("keyguard.sim.confirm", "keyguard.sim.dot", "keyguard.sim.dot_error",
+        "keyguard.input.bg").all { it in artwork }
+
     /** keyguard.input.bg present: the A11 complex password page can be used. */
     val passwordReady: Boolean get() = "keyguard.input.bg" in artwork
 

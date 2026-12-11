@@ -312,6 +312,13 @@ public abstract class KeyguardInputViewController<T extends KeyguardInputView>
                         mSelectedUserInteractor, mBouncerHapticPlayer, mUserActivityNotifier,
                         mLockPatternCheckerWrapper);
             }
+            if (keyguardInputView instanceof SmartiscanSimView) {
+                return new SmartiscanSimViewController((SmartiscanSimView) keyguardInputView,
+                        mKeyguardUpdateMonitor, securityMode, keyguardSecurityCallback,
+                        mMessageAreaControllerFactory, mTelephonyManager, mFalsingCollector,
+                        emergencyButtonController, mFeatureFlags, mSelectedUserInteractor,
+                        mBouncerHapticPlayer);
+            }
             if (keyguardInputView instanceof SmartiscanPasswordView) {
                 return new SmartiscanPasswordViewController(
                         (SmartiscanPasswordView) keyguardInputView, mKeyguardUpdateMonitor,

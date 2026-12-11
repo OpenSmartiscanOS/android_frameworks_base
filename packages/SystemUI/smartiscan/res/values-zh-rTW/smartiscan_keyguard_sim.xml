@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.4 stage 3c: A11 KeyguardSmartisan SIM PIN / PUK texts (same names without the prefix). -->
+<resources>
+    <string name="smartiscan_kg_sim_pin">請輸入 SIM 卡 PIN 碼</string>
+    <string name="smartiscan_kg_puk_enter_puk">SIM 卡已被停用，需要輸入 PUK 碼才能繼續使用，有關詳情，請聯絡您的電信業者。</string>
+    <string name="smartiscan_kg_puk_enter_pin">請重新設定 PIN 碼</string>
+    <string name="smartiscan_kg_puk_confirm_pin">請確認新 PIN 碼</string>
+    <string name="smartiscan_kg_puk_pin_mismatch">PIN 碼錯誤，請重新設置 PIN 碼。</string>
+    <string name="smartiscan_kg_sim_pin_invalid">請輸入 4 至 8 位數的 PIN 碼</string>
+    <string name="smartiscan_kg_sim_puk_invalid">PUK 碼應至少包含 8 位數字</string>
+    <string name="smartiscan_kg_sim_pin_failed">SIM 卡 PIN 碼操作失敗！</string>
+    <string name="smartiscan_kg_sim_puk_failed">SIM 卡 PUK 碼操作失敗！</string>
+    <string name="smartiscan_kg_sim_pin_pukked">SIM 卡 PIN 碼不正確，您必須聯絡電信業者為您解鎖設備</string>
+    <string name="smartiscan_kg_sim_puk_dead">SIM 卡無法使用，請與提供您服務的電信業者聯絡。</string>
+    <string name="smartiscan_kg_sim_unlocking">正在解鎖 SIM 卡...</string>
+    <string name="smartiscan_kg_sim_wrong_pin">PIN 錯誤</string>
+    <plurals name="smartiscan_kg_sim_pin_remaining">
+        <item quantity="one">SIM 卡的 PIN 碼輸入錯誤，您還可以再試 %d 次。如果仍然失敗，就必須請行動通訊業者為裝置解鎖。</item>
+        <item quantity="other">SIM 卡的 PIN 碼輸入錯誤，您還可以再試 %d 次。</item>
+    </plurals>
+    <plurals name="smartiscan_kg_sim_puk_remaining">
+        <item quantity="one">SIM 卡的 PUK 碼輸入錯誤，您還可以再試 %d 次。如果仍然失敗，SIM 卡將永久無法使用。</item>
+        <item quantity="other">SIM 卡的 PUK 碼輸入錯誤，您還可以再試 %d 次。如果仍然失敗，SIM 卡將永久無法使用。</item>
+    </plurals>
+</resources>

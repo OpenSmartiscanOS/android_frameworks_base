@@ -26,6 +26,7 @@ final class SmartiscanSecurityViews {
         if (style == null || !KeyguardCache.INSTANCE.getState().getValue().getActive()) return false;
         if (mode == SecurityMode.PIN) return true;
         if (mode == SecurityMode.Password) return style.getPasswordReady();
+        if (mode == SecurityMode.SimPin || mode == SecurityMode.SimPuk) return style.getSimReady();
         // A11 has only the 3 x 3 pattern; other Lineage sizes keep the native page.
         if (mode == SecurityMode.Pattern) return style.getPatternReady() && sPatternSize == 3;
         return false;
@@ -34,7 +35,8 @@ final class SmartiscanSecurityViews {
     static boolean isSmartiscan(KeyguardInputViewController<?> controller) {
         return controller instanceof SmartiscanPinViewController
                 || controller instanceof SmartiscanPatternViewController
-                || controller instanceof SmartiscanPasswordViewController;
+                || controller instanceof SmartiscanPasswordViewController
+                || controller instanceof SmartiscanSimViewController;
     }
 
     /** A cached A11 page still uses the current theme style. */
@@ -47,6 +49,9 @@ final class SmartiscanSecurityViews {
         }
         if (controller instanceof SmartiscanPasswordViewController) {
             return ((SmartiscanPasswordViewController) controller).style() == style();
+        }
+        if (controller instanceof SmartiscanSimViewController) {
+            return ((SmartiscanSimViewController) controller).style() == style();
         }
         return true;
     }
@@ -75,6 +80,9 @@ final class SmartiscanSecurityViews {
         if (!handles(mode)) return null;
         if (mode == SecurityMode.Pattern) return new SmartiscanPatternView(context, style());
         if (mode == SecurityMode.Password) return new SmartiscanPasswordView(context, style());
+        if (mode == SecurityMode.SimPin || mode == SecurityMode.SimPuk) {
+            return new SmartiscanSimView(context, style(), mode == SecurityMode.SimPuk);
+        }
         return new SmartiscanPinView(context, style());
     }
 }

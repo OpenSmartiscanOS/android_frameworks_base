@@ -188,7 +188,7 @@ class KeyguardRuntime @Inject constructor(
         for (key in keys) art[key] = manager.getDrawable(key)?.constantState ?: return null
         // Optional: without them the native pattern page stays.
         for (key in listOf("keyguard.pattern.bg", "keyguard.pattern.dot_on", "keyguard.pattern.dot_wrong",
-                "keyguard.input.bg")) {
+                "keyguard.input.bg", "keyguard.sim.confirm", "keyguard.sim.dot", "keyguard.sim.dot_error")) {
             manager.getDrawable(key)?.constantState?.let { art[key] = it }
         }
         val regular = if (manager.getFont("font.ui.regular", Fonts.WEIGHT_REGULAR) != null)
