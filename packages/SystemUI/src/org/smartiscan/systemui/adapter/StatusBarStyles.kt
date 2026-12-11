@@ -3,6 +3,7 @@ package org.smartiscan.systemui.adapter
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.util.TypedValue
+import android.view.View
 import android.widget.ImageView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -93,12 +94,16 @@ object StatusBarStyles {
     }
 }
 
+/** A11 gap between network icons and before the battery, design px. */
+private const val ICON_GAP = 13f
+
 /** A single existing ImageView; native binding still owns every other property. */
 class StatusIconStyle(private val view: ImageView) {
     private val nativeWidth = view.layoutParams.width
     private val nativeHeight = view.layoutParams.height
     private val nativeScaleType = view.scaleType
     private var themed = false
+    private var nativeMargins: IntArray? = null
 
     fun apply(key: String?, nativeTint: Int) {
         val style = StyleCache.state.value
@@ -113,7 +118,38 @@ class StatusIconStyle(private val view: ImageView) {
             size(nativeWidth, nativeHeight)
             view.scaleType = nativeScaleType
         }
+        groupMargins(themed)
         tint(nativeTint)
+    }
+
+    /**
+     * A11 keeps 13 design px between the network icons and before the battery; A16 gives every icon
+     * group 3 sp on both sides and the icon container 3 sp end padding. Themed icons split the gap on
+     * their group (wifi_group / mobile_group, two levels up): end = gap - container end padding,
+     * start = the rest, so icon to icon and last icon to battery are both 13. Native margins are
+     * restored when unthemed. Runs on bind only (no draw-path work).
+     */
+    private fun groupMargins(themed: Boolean) {
+        val lp = (view.parent?.parent as? View)?.layoutParams as? android.view.ViewGroup.MarginLayoutParams ?: return
+        if (!themed) {
+            val saved = nativeMargins ?: return
+            nativeMargins = null
+            set(lp, saved[0], saved[1])
+            return
+        }
+        if (nativeMargins == null) nativeMargins = intArrayOf(lp.marginStart, lp.marginEnd)
+        val gap = (ICON_GAP * org.smartiscan.ui.Design.scale(view.context)).roundToInt()
+        var container = view.parent
+        while (container != null && container !is com.android.systemui.statusbar.phone.StatusIconContainer) container = container.parent
+        val end = (gap - ((container as? View)?.paddingEnd ?: 0)).coerceAtLeast(0)
+        set(lp, gap - end, end)
+    }
+
+    private fun set(lp: android.view.ViewGroup.MarginLayoutParams, start: Int, end: Int) {
+        if (lp.marginStart == start && lp.marginEnd == end) return
+        lp.marginStart = start
+        lp.marginEnd = end
+        (view.parent?.parent as View).layoutParams = lp
     }
 
     fun tint(nativeTint: Int) {
