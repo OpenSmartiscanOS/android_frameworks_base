@@ -19,6 +19,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -41,6 +42,13 @@ class KeyguardStatusBar @Inject constructor(
         val clock = row.getChildAt(0) as Clock
         val icons = row.getChildAt(1) as LinearLayout
         job = scope.launch {
+            launch {
+                // A11 wallpaper-only mode hides the status bar (Utils.hideStatusBar).
+                // Only on changes: native KeyguardStatusBarViewController owns the alpha otherwise.
+                KeyguardUi.pure.drop(1).collect { pure ->
+                    bar.animate().alpha(if (pure) 0f else 1f).setDuration(200).start()
+                }
+            }
             combine(KeyguardCache.state, StyleCache.state, iconsViewModel.icons) { k, _, data -> k.active to data }
                 .collect { (active, data) ->
                     row.visibility = if (active) View.VISIBLE else View.GONE

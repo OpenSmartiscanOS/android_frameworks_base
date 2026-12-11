@@ -3151,7 +3151,8 @@ public final class NotificationPanelViewController implements
     private void updateSmartiscanShadeState() {
         ShadePagesHost.panel(mExpandedFraction, mCentralSurfaces != null
                 && mView.getDisplay() != null && mView.getDisplay().getDisplayId() == 0
-                && mBarState == SHADE && !mSplitShadeEnabled && !mDozing
+                // P1.4: A11 also shows its shade pages over the lockscreen (locked shade).
+                && (mBarState == SHADE || mBarState == SHADE_LOCKED) && !mSplitShadeEnabled && !mDozing
                 && !mHeadsUpManager.hasPinnedHeadsUp() && !mCentralSurfaces.isBouncerShowing(),
                 hasVisibleNotifications());
     }

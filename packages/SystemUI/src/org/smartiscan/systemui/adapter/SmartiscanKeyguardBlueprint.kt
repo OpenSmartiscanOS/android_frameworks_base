@@ -1,5 +1,6 @@
 package org.smartiscan.systemui.adapter
 
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -12,6 +13,11 @@ import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInterac
 import com.android.systemui.keyguard.shared.model.KeyguardBlueprint
 import com.android.systemui.keyguard.shared.model.KeyguardSection
 import com.android.systemui.keyguard.shared.model.KeyguardState
+import com.android.systemui.keyguard.shared.model.TransitionState
+import com.android.systemui.bouncer.domain.interactor.PrimaryBouncerInteractor
+import com.android.systemui.camera.CameraGestureHelper
+import com.android.systemui.power.domain.interactor.PowerInteractor
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.keyguard.ui.view.layout.sections.AccessibilityActionsSection
 import com.android.systemui.keyguard.ui.view.layout.sections.AodBurnInSection
 import com.android.systemui.keyguard.ui.view.layout.sections.AodNotificationIconsSection
@@ -25,7 +31,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import org.smartiscan.systemui.KeyguardMainView
+import org.smartiscan.systemui.KeyguardBlurView
+import org.smartiscan.systemui.KeyguardHostCallbacks
+import org.smartiscan.systemui.KeyguardHostLayout
 import org.smartiscan.systemui.KeyguardStyle
 import org.smartiscan.systemui.KeyguardWallpaperView
 import org.smartiscan.systemui.R
@@ -65,19 +73,49 @@ class SmartiscanKeyguardBlueprint @Inject constructor(
 }
 
 /**
- * A11 main page in KeyguardRootView, and the A11 wallpaper (KeyguardViewPager) in the shade window just
- * below the notification panel, so that the keyguard status bar and the shade stay above it.
+ * A11 main page in KeyguardRootView, and the A11 layers (alpha_layer, KeyguardViewPager wallpaper, BlurView) in
+ * the shade window just below the notification panel, so that the keyguard status bar and the shade stay above.
  */
 class SmartiscanKeyguardSection @Inject constructor(
     private val transitionInteractor: KeyguardTransitionInteractor,
+    private val powerInteractor: PowerInteractor,
+    private val bouncerInteractor: PrimaryBouncerInteractor,
+    private val keyguardStateController: KeyguardStateController,
+    private val cameraGestureHelper: dagger.Lazy<CameraGestureHelper>,
     @Application private val scope: CoroutineScope,
 ) : KeyguardSection() {
     private var job: Job? = null
+    private var layers: List<View> = emptyList()
     private var wallpaperView: KeyguardWallpaperView? = null
+    private var blurView: KeyguardBlurView? = null
     private var preDraw: ViewTreeObserver.OnPreDrawListener? = null
-    private var main: KeyguardMainView? = null
-    private var mainStyle: KeyguardStyle? = null
+    private var host: KeyguardHostLayout? = null
+    private var hostStyle: KeyguardStyle? = null
     private var hiddenByState = false
+    private var bouncerState = false
+    private var cameraLayer: FrameLayout? = null
+
+    private val callbacks = object : KeyguardHostCallbacks {
+        override fun isSecure() = keyguardStateController.isMethodSecure
+        override fun onUnlockPageProgress(progress: Float) {
+            if (!bouncerInteractor.isBouncerShowing() && progress > 0f) {
+                bouncerInteractor.show(/* isScrimmed= */ false, "SmartiscanKeyguard#swipe")
+            }
+            bouncerInteractor.setPanelExpansion(1f - progress)
+        }
+        override fun onUnlockPageSettled(shown: Boolean) {
+            bouncerInteractor.setPanelExpansion(if (shown) 0f else 1f)
+        }
+        override fun onUnlock() {
+            // Not secure: show() finds no security screen and finishes the keyguard.
+            bouncerInteractor.show(/* isScrimmed= */ true, "SmartiscanKeyguard#unlock")
+        }
+        override fun onLaunchCamera() {
+            cameraGestureHelper.get().launchCamera(
+                android.app.StatusBarManager.CAMERA_LAUNCH_SOURCE_QUICK_AFFORDANCE)
+        }
+        override fun onPureWallpaper(pure: Boolean) { KeyguardUi.pure.value = pure }
+    }
 
     override fun addViews(constraintLayout: ConstraintLayout) {
         val holder = FrameLayout(constraintLayout.context).apply {
@@ -88,18 +126,33 @@ class SmartiscanKeyguardSection @Inject constructor(
         val window = constraintLayout.parent as? ViewGroup ?: return
         val panel = window.findViewById<View>(com.android.systemui.res.R.id.notification_panel)
         val index = window.indexOfChild(panel).takeIf { it >= 0 } ?: return
-        val wallpaper = KeyguardWallpaperView(constraintLayout.context).apply {
-            id = R.id.smartiscan_keyguard_wallpaper
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        val ctx = constraintLayout.context
+        val black = View(ctx).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            visibility = View.INVISIBLE
         }
-        window.addView(wallpaper, index, ViewGroup.LayoutParams(-1, -1))
+        val wallpaper = KeyguardWallpaperView(ctx).apply { id = R.id.smartiscan_keyguard_wallpaper }
+        val blur = KeyguardBlurView(ctx).apply { visibility = View.INVISIBLE }
+        val camera = FrameLayout(ctx)
+        cameraLayer = camera
+        layers = listOf(black, wallpaper, blur, camera)
+        layers.forEachIndexed { i, v ->
+            v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            window.addView(v, index + i, ViewGroup.LayoutParams(-1, -1))
+        }
         wallpaperView = wallpaper
-        // Follows KeyguardRootView visibility and alpha (shade expansion, unlock, occlusion); no extra state.
+        blurView = blur
+        // Follows KeyguardRootView visibility and alpha (shade expansion, unlock, occlusion). The A11 unlock
+        // page keeps the blurred wallpaper, so the native lockscreen fade toward the bouncer is not copied.
         val listener = ViewTreeObserver.OnPreDrawListener {
             val shown = constraintLayout.isShown && !hiddenByState
             val visibility = if (shown) View.VISIBLE else View.INVISIBLE
             if (wallpaper.visibility != visibility) wallpaper.visibility = visibility
-            if (wallpaper.alpha != constraintLayout.alpha) wallpaper.alpha = constraintLayout.alpha
+            val alpha = if (bouncerState) 1f else constraintLayout.alpha
+            if (wallpaper.alpha != alpha) wallpaper.alpha = alpha
+            if (blur.alpha != alpha) blur.alpha = alpha
+            if (!shown && black.visibility == View.VISIBLE) black.visibility = View.INVISIBLE
+            if (!shown && blur.visibility == View.VISIBLE) blur.visibility = View.INVISIBLE
             true
         }
         constraintLayout.viewTreeObserver.addOnPreDrawListener(listener)
@@ -110,31 +163,66 @@ class SmartiscanKeyguardSection @Inject constructor(
         job?.cancel()
         val holder = constraintLayout.findViewById<FrameLayout>(R.id.smartiscan_keyguard_main) ?: return
         job = scope.launch {
-            combine(KeyguardCache.state, transitionInteractor.startedKeyguardTransitionStep) { s, step ->
-                s to step.to
-            }.collect { (s, to) ->
-                hiddenByState = to in HIDDEN
-                val style = s.style
-                if (style == null) {
-                    holder.removeAllViews(); main = null; mainStyle = null
-                } else {
-                    if (mainStyle !== style) {
-                        holder.removeAllViews()
-                        main = KeyguardMainView(holder.context, style).also {
-                            it.setButtonLabels(holder.context.getString(R.string.smartiscan_kg_widget),
-                                holder.context.getString(R.string.smartiscan_kg_camera))
-                            holder.addView(it, FrameLayout.LayoutParams(-1, -1))
+            launch {
+                combine(KeyguardCache.state, transitionInteractor.startedKeyguardTransitionStep) { s, step ->
+                    s to step
+                }.collect { (s, step) ->
+                    val to = step.to
+                    hiddenByState = to in HIDDEN
+                    bouncerState = to == KeyguardState.PRIMARY_BOUNCER ||
+                        step.from == KeyguardState.PRIMARY_BOUNCER
+                    val style = s.style
+                    if (style == null) {
+                        holder.removeAllViews(); host = null; hostStyle = null
+                        SmartiscanKeyguardTouch.host = null
+                    } else {
+                        if (hostStyle !== style) {
+                            holder.removeAllViews()
+                            host = KeyguardHostLayout(holder.context, style, callbacks).also {
+                                it.main.setButtonLabels(holder.context.getString(R.string.smartiscan_kg_widget),
+                                    holder.context.getString(R.string.smartiscan_kg_camera))
+                                it.wallpaperLayer = wallpaperView
+                                it.blurLayer = blurView
+                                it.blackLayer = layers.firstOrNull()
+                                cameraLayer?.let(it::attachCameraLayer)
+                                holder.addView(it, FrameLayout.LayoutParams(-1, -1))
+                            }
+                            hostStyle = style
                         }
-                        mainStyle = style
+                        host?.let { v ->
+                            s.text?.let(v.main::setText)
+                            v.main.setLightWallpaper(s.lightWallpaper)
+                            v.setCameraSplash(style.artwork["keyguard.camera.splash"]?.newDrawable(holder.resources))
+                        }
+                        SmartiscanKeyguardTouch.host = host
                     }
-                    main?.let { v ->
-                        s.text?.let(v::setText)
-                        v.setLightWallpaper(s.lightWallpaper)
-                    }
+                    // Keyguard shown again (camera closed, relock): A11 main page.
+                    if (step.transitionState == TransitionState.STARTED && to == KeyguardState.LOCKSCREEN &&
+                            step.from != KeyguardState.PRIMARY_BOUNCER) host?.reset()
+                    holder.visibility = if (hiddenByState) View.INVISIBLE else View.VISIBLE
+                    // The camera curtain stays until the camera occludes the keyguard (or it is gone).
+                    cameraLayer?.visibility = if (step.transitionState == TransitionState.FINISHED &&
+                            (to == KeyguardState.OCCLUDED || to == KeyguardState.GONE) || hiddenByState)
+                        View.INVISIBLE else View.VISIBLE
+                    wallpaperView?.bitmap = s.wallpaper
+                    blurView?.wallpaper = s.wallpaper
+                    blurView?.levels = s.blur
+                    constraintLayout.invalidate()
                 }
-                holder.visibility = if (hiddenByState) View.INVISIBLE else View.VISIBLE
-                wallpaperView?.bitmap = s.wallpaper
-                constraintLayout.invalidate()
+            }
+            launch {
+                powerInteractor.isAwake.collect { awake ->
+                    if (!awake) host?.reset()
+                    host?.main?.setBreathing(awake)
+                    SmartiscanKeyguardTouch.awake = awake
+                }
+            }
+            launch {
+                bouncerInteractor.isShowing.collect { showing ->
+                    SmartiscanKeyguardTouch.bouncer = showing
+                    // Bouncer hidden (cancel, back): the lockscreen returns to its main page.
+                    if (!showing) { blurView?.setProgress(0f); host?.main?.setShowTimeProgress(0f) }
+                }
             }
         }
     }
@@ -157,15 +245,52 @@ class SmartiscanKeyguardSection @Inject constructor(
         job = null
         preDraw?.let { constraintLayout.viewTreeObserver.removeOnPreDrawListener(it) }
         preDraw = null
-        wallpaperView?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        layers.forEach { (it.parent as? ViewGroup)?.removeView(it) }
+        layers = emptyList()
         wallpaperView = null
-        main = null
-        mainStyle = null
+        blurView = null
+        cameraLayer = null
+        host = null
+        hostStyle = null
+        SmartiscanKeyguardTouch.host = null
+        KeyguardUi.pure.value = false
         constraintLayout.removeView(R.id.smartiscan_keyguard_main)
     }
 
     private companion object {
         val HIDDEN = setOf(KeyguardState.OFF, KeyguardState.DOZING, KeyguardState.AOD, KeyguardState.DREAMING,
             KeyguardState.GLANCEABLE_HUB)
+    }
+}
+
+/** Main-thread UI state shared with the keyguard status bar. */
+object KeyguardUi {
+    /** A11 wallpaper-only mode: the status bar is hidden too. */
+    val pure = kotlinx.coroutines.flow.MutableStateFlow(false)
+}
+
+/**
+ * NotificationShadeWindowViewController asks this before its own lockscreen intercepts (drag down, panel
+ * swipe): gestures that start on the A11 lockscreen body below the status bar go to [KeyguardHostLayout].
+ */
+object SmartiscanKeyguardTouch {
+    internal var host: KeyguardHostLayout? = null
+    internal var awake = false
+    internal var bouncer = false
+    private var owning = false
+
+    @JvmStatic
+    fun owns(ev: MotionEvent, statusBarState: Int, panelFullyExpanded: Boolean): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val h = host
+            owning = h != null && h.isShown && awake && !bouncer && panelFullyExpanded &&
+                statusBarState == com.android.systemui.statusbar.StatusBarState.KEYGUARD &&
+                ev.y >= StyleCache.state.value.statusBarHeightPx
+        }
+        val result = owning
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            owning = false
+        }
+        return result
     }
 }

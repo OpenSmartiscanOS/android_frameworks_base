@@ -129,6 +129,101 @@ class KeyguardMainView(context: Context, private val style: KeyguardStyle) : Fra
         cameraButton.setImageDrawable(art("keyguard.main.goto_camera$suffix"))
     }
 
+    // --- A11 MainPageAnimHelper: breathing and press zoom, scale = (v + 100) / 100, v in 0..5 ---------------
+    private var zoomValue = 0f
+    private var zoomAnimator: android.animation.ValueAnimator? = null
+    private var breathing = false
+    private var pressed = false
+    private val zoomCurve = android.view.animation.AccelerateDecelerateInterpolator()
+
+    private fun applyZoom(v: Float) {
+        zoomValue = v
+        val scale = (v + 100f) / 100f
+        for (view in listOf(timeBlock, widgetButton, cameraButton)) { view.scaleX = scale; view.scaleY = scale }
+    }
+
+    private fun zoomTo(target: Float, duration: Long, delay: Long, then: (() -> Unit)?) {
+        zoomAnimator?.cancel()
+        zoomAnimator = android.animation.ValueAnimator.ofFloat(zoomValue, target).apply {
+            this.duration = duration
+            startDelay = delay
+            interpolator = zoomCurve
+            addUpdateListener { applyZoom(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) then?.invoke() }
+            })
+            start()
+        }
+    }
+
+    private fun breatheOut() { if (breathing && !pressed) zoomTo(5f, 1500, 1000) { breatheIn() } }
+    private fun breatheIn() { if (breathing && !pressed) zoomTo(0f, 1500, 0) { breatheOut() } }
+
+    /** Screen on and attached: zoomOut (1000 ms delay, 1500 ms) and zoomIn (1500 ms) forever; off stops. */
+    fun setBreathing(on: Boolean) {
+        if (breathing == on) return
+        breathing = on
+        if (on) breatheOut() else { zoomAnimator?.cancel(); applyZoom(0f) }
+    }
+
+    /** Touch down on the main page: to 1.05 in 300 ms; up: back to 1.00 in 300 ms, then breathing resumes. */
+    fun pressZoom(down: Boolean) {
+        if (pressed == down) return
+        pressed = down
+        if (timeBlock.alpha == 0f) return
+        if (down) zoomTo(5f, 300, 0, null) else zoomTo(0f, 300, 0) { breatheOut() }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        zoomAnimator?.cancel()
+    }
+
+    // --- A11 runHideTimeAnim / runShowTimeAnim (wallpaper-only mode) ------------------------------------------
+
+    fun hideTime(animate: Boolean) {
+        timeBlock.animate().cancel(); widgetButton.animate().cancel(); cameraButton.animate().cancel()
+        val shift = 150f * style.scale
+        if (!animate) {
+            timeBlock.alpha = 0f
+            widgetButton.translationX = -shift; cameraButton.translationX = shift
+            widgetButton.visibility = GONE; cameraButton.visibility = GONE
+            return
+        }
+        timeBlock.animate().alpha(0f).setDuration(250).setInterpolator(android.view.animation.AccelerateInterpolator()).start()
+        val acc = android.view.animation.AccelerateInterpolator(0.95f)
+        widgetButton.animate().translationX(-shift).setDuration(200).setInterpolator(acc)
+            .withEndAction { widgetButton.visibility = GONE }.start()
+        cameraButton.animate().translationX(shift).setDuration(200).setInterpolator(acc)
+            .withEndAction { cameraButton.visibility = GONE }.start()
+    }
+
+    fun showTime(animate: Boolean) {
+        timeBlock.animate().cancel(); widgetButton.animate().cancel(); cameraButton.animate().cancel()
+        widgetButton.visibility = VISIBLE; cameraButton.visibility = VISIBLE
+        if (!animate) {
+            timeBlock.alpha = 1f; widgetButton.translationX = 0f; cameraButton.translationX = 0f
+            return
+        }
+        timeBlock.animate().alpha(1f).setDuration(250).setInterpolator(android.view.animation.AccelerateInterpolator()).start()
+        val dec = android.view.animation.DecelerateInterpolator()
+        widgetButton.animate().translationX(0f).setDuration(200).setInterpolator(dec).start()
+        cameraButton.animate().translationX(0f).setDuration(200).setInterpolator(dec).start()
+    }
+
+    /** A11 setShowTimeInfoProgress (secure swipe): p2 = min(p / 0.1, 1); alpha sqrt(1 - p2); buttons out 150 px. */
+    fun setShowTimeProgress(p: Float) {
+        val p2 = minOf(p / 0.1f, 1f)
+        timeBlock.alpha = kotlin.math.sqrt(1f - p2)
+        val shift = 150f * style.scale * p2
+        widgetButton.translationX = -shift
+        cameraButton.translationX = shift
+        val v = if (p2 >= 1f) GONE else VISIBLE
+        widgetButton.visibility = v; cameraButton.visibility = v
+    }
+
     fun setButtonLabels(widget: CharSequence, camera: CharSequence) {
         widgetButton.contentDescription = widget
         cameraButton.contentDescription = camera

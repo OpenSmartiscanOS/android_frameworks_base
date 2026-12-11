@@ -49,6 +49,27 @@ object StatusBarStyles {
             ?: nativeTint
     }
 
+    private var a11Format12: java.text.SimpleDateFormat? = null
+    private var a11Format24: java.text.SimpleDateFormat? = null
+
+    /**
+     * A11 SmartisanSystemUI Clock.getSmallTime: twelve_hour_time_format "h:mm a" / twenty_four_hour_time_format
+     * "H:mm", formatted with Locale.ENGLISH (shows "PM" in every language), AM/PM at normal size. Only for the
+     * themed clocks; null keeps the native format. Main thread (Clock.updateClock).
+     */
+    @JvmStatic fun smallTime(clock: Clock, calendar: java.util.Calendar, is24: Boolean): CharSequence? {
+        if (!nativeClockTint.containsKey(clock)) return null
+        val style = StyleCache.state.value
+        if (!style.enabled || style.statusFont == null || style.lightIconColor == null) return null
+        val format = if (is24) {
+            a11Format24 ?: java.text.SimpleDateFormat("H:mm", java.util.Locale.ENGLISH).also { a11Format24 = it }
+        } else {
+            a11Format12 ?: java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH).also { a11Format12 = it }
+        }
+        format.timeZone = calendar.timeZone
+        return format.format(calendar.time)
+    }
+
     fun wifiKey(icon: WifiIcon.Visible): String? {
         val level = icon.level ?: return if (icon.res == WifiIcons.WIFI_NO_NETWORK)
             "system.statusbar.wifi.disconnected" else null
@@ -86,6 +107,7 @@ object StatusBarStyles {
                         clock.setTextSize(TypedValue.COMPLEX_UNIT_PX, if (themed) style.clockTextPx
                             else clock.resources.getDimension(R.dimen.status_bar_clock_size))
                         clock.setTextColor(clockColor(clock, nativeClockTint.getValue(clock)))
+                        clock.smartiscanRefresh()
                         // Native background detection, Lineage position, formatting and visibility stay intact.
                     }
                 }

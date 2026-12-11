@@ -469,9 +469,22 @@ public class Clock extends TextView implements
         }
     }
 
+    /** Smartiscan P1.4: re-format after the themed clock style changes. */
+    public void smartiscanRefresh() {
+        if (mCalendar != null) {
+            updateClock(true);
+        }
+    }
+
     private final CharSequence getSmallTime() {
         Context context = getContext();
         boolean is24 = DateFormat.is24HourFormat(context, mCurrentUserId);
+        // Smartiscan: themed clocks use the A11 status bar format (h:mm a / H:mm, English AM/PM).
+        CharSequence smartiscan = org.smartiscan.systemui.adapter.StatusBarStyles.smallTime(
+                this, mCalendar, is24);
+        if (smartiscan != null) {
+            return smartiscan;
+        }
         if (mDateTimePatternGenerator == null) {
             // Despite its name, getInstance creates a cloned instance, so reuse the generator to
             // avoid unnecessary churn.

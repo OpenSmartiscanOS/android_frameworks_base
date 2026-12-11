@@ -608,6 +608,13 @@ public class NotificationShadeWindowViewController implements Dumpable {
                     }
                 }
 
+                // Smartiscan P1.4: gestures on the A11 lockscreen body belong to its own page view.
+                if (org.smartiscan.systemui.adapter.SmartiscanKeyguardTouch.owns(ev,
+                        mStatusBarStateController.getState(),
+                        mPanelExpansionInteractor.isFullyExpanded())) {
+                    return false;
+                }
+
                 boolean bouncerShowing = mPrimaryBouncerInteractor.isBouncerShowing()
                             || mAlternateBouncerInteractor.isVisibleState();
                 if (mPanelExpansionInteractor.isFullyExpanded()
@@ -616,7 +623,11 @@ public class NotificationShadeWindowViewController implements Dumpable {
                     if (mDragDownHelper.isDragDownEnabled()) {
                         // When on lockscreen, if the touch originates at the top of the screen go
                         // directly to QS and not the shade
+                        // Smartiscan P1.4: on the A11 lockscreen a pull from the top opens the
+                        // locked shade (A11 shade pages), not the native QS.
                         if (mStatusBarStateController.getState() == KEYGUARD
+                                && !org.smartiscan.systemui.adapter.KeyguardCache.INSTANCE
+                                        .getState().getValue().getActive()
                                 && mQuickSettingsController.shouldQuickSettingsIntercept(
                                     ev.getX(), ev.getY(), 0)) {
                             mShadeLogger.d("NSWVC: QS intercepted");

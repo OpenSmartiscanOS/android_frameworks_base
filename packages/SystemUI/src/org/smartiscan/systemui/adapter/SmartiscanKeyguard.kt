@@ -46,6 +46,8 @@ data class KeyguardSnapshot(
     val wallpaper: Bitmap? = null,
     /** A11 BitmapGaussianBlur theme 1 for the clock strip (dark text). */
     val lightWallpaper: Boolean = false,
+    /** A11 BlurView levels of [wallpaper] (1/8 thumbnail, StackBlur radius 1..25). */
+    val blur: org.smartiscan.systemui.KeyguardBlurLevels? = null,
 ) {
     val active: Boolean get() = style != null
 }
@@ -75,6 +77,7 @@ class KeyguardRuntime @Inject constructor(
     private var style: KeyguardStyle? = null // worker only
     private var wallpaper: Bitmap? = null // worker only
     private var light = false // worker only
+    private var blur: org.smartiscan.systemui.KeyguardBlurLevels? = null // worker only
     private val observer = object : ContentObserver(null) {
         override fun onChange(selfChange: Boolean) { reload() }
     }
@@ -148,6 +151,7 @@ class KeyguardRuntime @Inject constructor(
         WallpaperManager.getInstance(context).removeOnColorsChangedListener(wallpaperListener)
         style = null
         wallpaper = null
+        blur = null
     }
 
     private fun loadStyle(): KeyguardStyle? {
@@ -158,6 +162,8 @@ class KeyguardRuntime @Inject constructor(
             val key = "keyguard.main.$k"
             art[key] = manager.getDrawable(key)?.constantState ?: return null
         }
+        // Optional: the camera page is black without it.
+        manager.getDrawable("keyguard.camera.splash")?.constantState?.let { art["keyguard.camera.splash"] = it }
         val regular = if (manager.getFont("font.ui.regular", Fonts.WEIGHT_REGULAR) != null)
             Fonts.typeface(context, Fonts.WEIGHT_REGULAR) else Typeface.DEFAULT
         val bold = if (manager.getFont("font.ui.bold", Fonts.WEIGHT_BOLD) != null)
@@ -172,6 +178,7 @@ class KeyguardRuntime @Inject constructor(
     private fun loadWallpaper() {
         wallpaper = null
         light = false
+        blur = null
         val wm = WallpaperManager.getInstance(userTracker.userContext)
         val fd = try {
             wm.getWallpaperFile(WallpaperManager.FLAG_LOCK) ?: wm.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)
@@ -193,6 +200,10 @@ class KeyguardRuntime @Inject constructor(
             }
         }
         light = wallpaper?.let { isLightClockStrip(it) } ?: false
+        val dm = context.resources.displayMetrics
+        blur = wallpaper?.let {
+            org.smartiscan.systemui.KeyguardBlurLevels.build(it, dm.widthPixels, dm.heightPixels)
+        }
     }
 
     /**
@@ -255,7 +266,7 @@ class KeyguardRuntime @Inject constructor(
     private fun publish() {
         val userId = userTracker.userId
         val snapshot = if (active && style != null)
-            KeyguardSnapshot(userId, style, formatText(), wallpaper, light)
+            KeyguardSnapshot(userId, style, formatText(), wallpaper, light, blur)
         else KeyguardSnapshot(userId)
         val ticket = request.get()
         main.execute {
