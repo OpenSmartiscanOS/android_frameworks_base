@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.4 stage 3c: A11 KeyguardSmartisan fingerprint_unrecognized, fingerprint_using_password / _pattern. -->
+<resources>
+    <string name="smartiscan_kg_fp_again">再试一次</string>
+    <string name="smartiscan_kg_fp_lockout_password">指纹验证失败次数过多，请输入密码</string>
+    <string name="smartiscan_kg_fp_lockout_pattern">指纹验证失败次数过多，请绘制图案</string>
+</resources>

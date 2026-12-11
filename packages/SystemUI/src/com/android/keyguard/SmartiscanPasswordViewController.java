@@ -25,6 +25,7 @@ public class SmartiscanPasswordViewController
         extends KeyguardAbsKeyInputViewController<SmartiscanPasswordView> {
     private final KeyguardUpdateMonitor mUpdateMonitor;
     private CountDownTimer mA11Countdown;
+    private SmartiscanFingerprintTips mFingerprintTips;
     private boolean mShowingError;
 
     protected SmartiscanPasswordViewController(SmartiscanPasswordView view,
@@ -64,6 +65,12 @@ public class SmartiscanPasswordViewController
         });
         mView.mPage.getCancel().setOnClickListener(
                 v -> getKeyguardSecurityCallback().onCancelClicked());
+        mFingerprintTips = new SmartiscanFingerprintTips(mUpdateMonitor, text -> {
+            if (mLockedOut) return;
+            mView.mPage.setTip(text, true);
+            mView.mPage.shakeTip(() -> kotlin.Unit.INSTANCE);
+        }, false).withResources(mView.getResources());
+        mFingerprintTips.attach();
         resetState();
     }
 
@@ -72,6 +79,8 @@ public class SmartiscanPasswordViewController
         super.onViewDetached();
         mView.mPage.getField().setOnEditorActionListener(null);
         mView.mPage.getCancel().setOnClickListener(null);
+        if (mFingerprintTips != null) mFingerprintTips.detach();
+        mFingerprintTips = null;
     }
 
     @Override

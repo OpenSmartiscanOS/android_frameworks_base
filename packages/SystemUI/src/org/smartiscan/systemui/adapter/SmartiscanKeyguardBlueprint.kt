@@ -89,6 +89,23 @@ class SmartiscanKeyguardSection @Inject constructor(
     private val selectedUser: com.android.systemui.user.domain.interactor.SelectedUserInteractor,
     @Application private val scope: CoroutineScope,
 ) : KeyguardSection() {
+    private var fingerprintFailures = 0
+    private val fingerprintCallback = object : com.android.keyguard.KeyguardUpdateMonitorCallback() {
+        override fun onBiometricAuthFailed(type: android.hardware.biometrics.BiometricSourceType) {
+            if (type != android.hardware.biometrics.BiometricSourceType.FINGERPRINT) return
+            if (bouncerInteractor.isBouncerShowing()) return
+            fingerprintFailures++
+            if (fingerprintFailures >= 3 && keyguardStateController.isMethodSecure) {
+                bouncerInteractor.show(/* isScrimmed= */ true, "SmartiscanKeyguard#fingerprint")
+            } else {
+                host?.shakeForFingerprint()
+            }
+        }
+        override fun onBiometricAuthenticated(
+            userId: Int, type: android.hardware.biometrics.BiometricSourceType, isStrong: Boolean,
+        ) { fingerprintFailures = 0 }
+    }
+
     private fun updateRebootTip() {
         val h = host ?: return
         val locked = !updateMonitor.isUserUnlocked(selectedUser.getSelectedUserId())
@@ -241,7 +258,16 @@ class SmartiscanKeyguardSection @Inject constructor(
                 }
             }
             launch {
+                updateMonitor.registerCallback(fingerprintCallback)
+                try {
+                    kotlinx.coroutines.awaitCancellation()
+                } finally {
+                    updateMonitor.removeCallback(fingerprintCallback)
+                }
+            }
+            launch {
                 powerInteractor.isAwake.collect { awake ->
+                    if (!awake) fingerprintFailures = 0
                     if (!awake) host?.reset() else updateRebootTip()
                     host?.main?.setBreathing(awake)
                     SmartiscanKeyguardTouch.awake = awake

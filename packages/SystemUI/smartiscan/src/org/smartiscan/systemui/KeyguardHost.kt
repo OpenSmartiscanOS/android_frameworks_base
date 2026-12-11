@@ -338,6 +338,35 @@ class KeyguardHostLayout(
         }
     }
 
+    /**
+     * A11 shakeWithFingerprint (main page fingerprint failure): the page, wallpaper and blur go up 150 px in
+     * 120 ms (quad ease out) and fall back in 550 ms (bounce ease out).
+     */
+    fun shakeForFingerprint() {
+        if (busy || page != Page.MAIN) return
+        animator?.cancel()
+        val up = px(150f)
+        val quadOut = Interpolator { t -> -t * (t - 2f) }
+        val bounceOut = Interpolator { t ->
+            when {
+                t < 0.3636f -> 7.5625f * t * t
+                t < 0.7272f -> { val x = t - 0.5455f; 7.5625f * x * x + 0.75f }
+                t < 0.9091f -> { val x = t - 0.8182f; 7.5625f * x * x + 0.9375f }
+                else -> { val x = t - 0.9545f; 7.5625f * x * x + 0.984375f }
+            }
+        }
+        val rise = ValueAnimator.ofFloat(0f, up).apply { duration = 120; interpolator = quadOut }
+        val fall = ValueAnimator.ofFloat(up, 0f).apply { duration = 550; interpolator = bounceOut }
+        for (a in listOf(rise, fall)) a.addUpdateListener { v ->
+            val t = -(v.animatedValue as Float)
+            main.translationY = t; wallpaperLayer?.translationY = t; blurLayer?.translationY = t
+        }
+        rise.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) { fall.start() }
+        })
+        rise.start()
+    }
+
     // --- horizontal: pages (TPageMgr) ----------------------------------------------------------------------
 
     /**

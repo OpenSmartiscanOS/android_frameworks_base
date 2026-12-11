@@ -27,6 +27,7 @@ public class SmartiscanPinViewController
     private final KeyguardUpdateMonitor mUpdateMonitor;
     private final FalsingCollector mFalsing;
     private CountDownTimer mA11Countdown;
+    private SmartiscanFingerprintTips mFingerprintTips;
     private boolean mShowingError;
 
     private final KeyguardPinPad.Listener mListener = new KeyguardPinPad.Listener() {
@@ -102,6 +103,12 @@ public class SmartiscanPinViewController
     protected void onViewAttached() {
         super.onViewAttached();
         mView.mPad.setListener(mListener);
+        mFingerprintTips = new SmartiscanFingerprintTips(mUpdateMonitor, text -> {
+            if (mLockedOut) return;
+            mView.mPad.setTip(text, true);
+            mView.mPad.shakeTip();
+        }, false).withResources(mView.getResources());
+        mFingerprintTips.attach();
         int auto = autoSubmitLength();
         mView.mPad.setDotCount(auto > 0 ? auto : 4);
         mView.mPad.setConfirmFrom(auto > 0 ? -1 : CONFIRM_FROM);
@@ -112,6 +119,8 @@ public class SmartiscanPinViewController
     protected void onViewDetached() {
         super.onViewDetached();
         mView.mPad.setListener(null);
+        if (mFingerprintTips != null) mFingerprintTips.detach();
+        mFingerprintTips = null;
     }
 
     @Override

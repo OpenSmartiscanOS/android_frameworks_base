@@ -40,6 +40,7 @@ public class SmartiscanPatternViewController
     private AsyncTask<?, ?, ?> mPendingLockCheck;
     private CountDownTimer mCountdown;
     private boolean mLockedOut;
+    private SmartiscanFingerprintTips mFingerprintTips;
 
     private final Runnable mClear = () -> mView.mPage.getGrid().clear();
 
@@ -185,6 +186,12 @@ public class SmartiscanPatternViewController
         int userId = mSelectedUserInteractor.getSelectedUserId();
         KeyguardPatternGrid grid = mView.mPage.getGrid();
         grid.setListener(mListener);
+        mFingerprintTips = new SmartiscanFingerprintTips(mUpdateMonitor, text -> {
+            if (mLockedOut) return;
+            mView.mPage.setTip(text, true);
+            mView.mPage.shakeTip(() -> kotlin.Unit.INSTANCE);
+        }, true).withResources(mView.getResources());
+        mFingerprintTips.attach();
         grid.setStealth(!mLockPatternUtils.isVisiblePatternEnabled(userId));
         mView.mPage.getCancel().setOnClickListener(
                 v -> getKeyguardSecurityCallback().onCancelClicked());
@@ -197,6 +204,8 @@ public class SmartiscanPatternViewController
         super.onViewDetached();
         mView.mPage.getGrid().setListener(null);
         mView.mPage.getCancel().setOnClickListener(null);
+        if (mFingerprintTips != null) mFingerprintTips.detach();
+        mFingerprintTips = null;
     }
 
     @Override

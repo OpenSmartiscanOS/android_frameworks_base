@@ -240,6 +240,9 @@ class KeyguardPinPad(context: Context, private val style: KeyguardSecurityStyle)
         tip.setTextColor(if (wrong) KeyguardSecurityStyle.TIP_COLOR_WRONG else KeyguardSecurityStyle.TIP_COLOR)
     }
 
+    /** A11 handleFingerprintFailed: the tip shakes 400 ms. */
+    fun shakeTip() { shakeAnimator(tip, style.scale).start() }
+
     fun setRebootTip(text: CharSequence?) {
         rebootTip.text = text ?: ""
         rebootTip.visibility = if (text.isNullOrEmpty()) GONE else VISIBLE
