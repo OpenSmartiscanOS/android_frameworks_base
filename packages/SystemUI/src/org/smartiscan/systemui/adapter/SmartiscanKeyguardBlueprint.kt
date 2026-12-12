@@ -121,6 +121,83 @@ class SmartiscanKeyguardSection @Inject constructor(
      */
     private val backHold = Runnable { onBackHeld() }
 
+    // --- A11 charging animation (ChargeAnimController) ---------------------------------------------------
+
+    private var chargeLayer: FrameLayout? = null
+    private var charge: org.smartiscan.systemui.KeyguardChargeView? = null
+    private var chargeMoon = false
+    private var powerConnectedAt = 0L
+    private val chargeDecimals = org.smartiscan.systemui.ChargeDecimals()
+    private val delayedChargeStop = Runnable { charge?.stop(true) }
+    private val chargeTick = object : Runnable {
+        override fun run() {
+            val c = charge ?: return
+            if (!c.playing) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            c.setBattery(batteryLevel, chargeDecimals.update(batteryLevel, now))
+            // A11 TPageBatteryHelper CHARGE_UPDATE_PERIOD_DEFAULT
+            mainHandler.postDelayed(this, 500)
+        }
+    }
+    private val chargeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, intent: android.content.Intent) {
+            when (intent.action) {
+                android.content.Intent.ACTION_POWER_CONNECTED -> {
+                    mainHandler.removeCallbacks(delayedChargeStop)
+                    val visible = keyguardStateController.isShowing &&
+                        (!keyguardStateController.isOccluded || updateMonitor.isDreaming)
+                    if (visible && charge?.playing != true && host != null) {
+                        powerConnectedAt = android.os.SystemClock.elapsedRealtime()
+                        startCharge(c)
+                    }
+                }
+                // A11: unplugged within 500 ms of plugging: stop 500 ms later
+                android.content.Intent.ACTION_POWER_DISCONNECTED ->
+                    if (android.os.SystemClock.elapsedRealtime() - powerConnectedAt < 500)
+                        mainHandler.postDelayed(delayedChargeStop, 500)
+                    else charge?.stop(true)
+                android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS -> charge?.stop(true)
+            }
+        }
+    }
+
+    private fun startCharge(ctx: android.content.Context) {
+        val layer = chargeLayer ?: return
+        val style = hostStyle ?: return
+        val moon = android.provider.Settings.Secure.getInt(ctx.contentResolver, CHARGE_STYLE, 0) == 1
+        if (charge == null || chargeMoon != moon) {
+            layer.removeAllViews()
+            chargeMoon = moon
+            val theme = org.smartiscan.sdk.theme.ThemeManager.from(ctx)
+            val source = object : org.smartiscan.systemui.KeyguardChargeSource {
+                override fun openVideo(moon: Boolean) =
+                    theme.openVideo(if (moon) "keyguard.charge.moon" else "keyguard.charge.default")
+                override fun frameCount() = theme.getFrameCount("keyguard.charge.moon_frames")
+                override fun frame(index: Int) = theme.getFrame("keyguard.charge.moon_frames", index)
+                override fun batteryLevel() = this@SmartiscanKeyguardSection.batteryLevel
+                override fun goToSleep() {
+                    ctx.getSystemService(android.os.PowerManager::class.java)
+                        ?.goToSleep(android.os.SystemClock.uptimeMillis())
+                }
+                override fun onStopped() {
+                    mainHandler.removeCallbacks(chargeTick)
+                    layer.visibility = View.GONE
+                    SmartiscanKeyguardTouch.charging = false
+                }
+            }
+            charge = org.smartiscan.systemui.KeyguardChargeView(ctx, style.scale, moon, source) { w ->
+                org.smartiscan.ui.Fonts.typeface(ctx, w)
+            }.also { layer.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        }
+        val c = charge ?: return
+        layer.visibility = View.VISIBLE
+        if (!c.start(SmartiscanKeyguardTouch.awake)) { layer.visibility = View.GONE; return }
+        SmartiscanKeyguardTouch.charging = true
+        SmartiscanKeyguardTouch.chargeStop = { charge?.stop(true) }
+        mainHandler.removeCallbacks(chargeTick)
+        mainHandler.post(chargeTick)
+    }
+
     // --- A11 pocket mode (-08, KeyguardViewManager proximity + PreventMistakenlyTouchHelper toast) --------
 
     private var sensors: android.hardware.SensorManager? = null
@@ -307,6 +384,7 @@ class SmartiscanKeyguardSection @Inject constructor(
             bouncerInteractor.show(/* isScrimmed= */ true, "SmartiscanKeyguard#unlock")
         }
         override fun onLaunchCamera() {
+            charge?.stop(true) // A11 ChargeAnimController.onCameraLaunch
             cameraGestureHelper.get().launchCamera(
                 android.app.StatusBarManager.CAMERA_LAUNCH_SOURCE_QUICK_AFFORDANCE)
         }
@@ -338,6 +416,11 @@ class SmartiscanKeyguardSection @Inject constructor(
         }
         wallpaperView = wallpaper
         blurView = blur
+        // A11 charging animation window (type 2020 over everything): the top layer of the shade window.
+        chargeLayer = FrameLayout(ctx).apply { visibility = View.GONE }.also {
+            window.addView(it, ViewGroup.LayoutParams(-1, -1))
+            layers = layers + it
+        }
         // Follows KeyguardRootView visibility and alpha (shade expansion, unlock, occlusion). The A11 unlock
         // page keeps the blurred wallpaper, so the native lockscreen fade toward the bouncer is not copied.
         val listener = ViewTreeObserver.OnPreDrawListener {
@@ -398,6 +481,9 @@ class SmartiscanKeyguardSection @Inject constructor(
                     }
                     // Keyguard shown again (camera closed, relock): A11 main page.
                     // From the unlock page too (cancel, back, falsing): A11 slides back to the main page.
+                    // A11: occluded (not dreaming), gone or off stops the charging animation.
+                    if (to == KeyguardState.GONE || to == KeyguardState.OCCLUDED || to in HIDDEN)
+                        charge?.stop(to == KeyguardState.OCCLUDED)
                     if (step.transitionState == TransitionState.STARTED && to == KeyguardState.LOCKSCREEN) {
                         host?.reset()
                     }
@@ -422,6 +508,11 @@ class SmartiscanKeyguardSection @Inject constructor(
                 }
                 ctx.contentResolver.registerContentObserver(
                     android.provider.Settings.Secure.getUriFor(POCKET), false, pocketObserver)
+                ctx.registerReceiver(chargeReceiver, android.content.IntentFilter().apply {
+                    addAction(android.content.Intent.ACTION_POWER_CONNECTED)
+                    addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
+                    addAction(android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
+                }, null, mainHandler, android.content.Context.RECEIVER_EXPORTED)
                 SmartiscanKeyguardTouch.pocketToast = {
                     host?.let { h ->
                         StyleCache.state.value.toast?.let { st ->
@@ -433,6 +524,10 @@ class SmartiscanKeyguardSection @Inject constructor(
                 }
                 try { kotlinx.coroutines.awaitCancellation() } finally {
                     ctx.contentResolver.unregisterContentObserver(pocketObserver)
+                    ctx.unregisterReceiver(chargeReceiver)
+                    mainHandler.removeCallbacks(chargeTick)
+                    mainHandler.removeCallbacks(delayedChargeStop)
+                    charge?.stop(false)
                     if (pocketRegistered) { sensors?.unregisterListener(pocketListener); pocketRegistered = false }
                     setPocket(false)
                     SmartiscanKeyguardTouch.pocketToast = null
@@ -457,7 +552,7 @@ class SmartiscanKeyguardSection @Inject constructor(
             launch {
                 powerInteractor.isAwake.collect { awake ->
                     if (awake) { pocketDismissed = false; volumeUpDown = 0; volumeDownDown = 0 }
-                    if (!awake) fingerprintFailures = 0
+                    if (!awake) { fingerprintFailures = 0; charge?.stop(true) }
                     if (!awake) host?.reset() else updateRebootTip()
                     host?.main?.setBreathing(awake)
                     SmartiscanKeyguardTouch.awake = awake
@@ -493,6 +588,9 @@ class SmartiscanKeyguardSection @Inject constructor(
         preDraw?.let { constraintLayout.viewTreeObserver.removeOnPreDrawListener(it) }
         preDraw = null
         layers.forEach { (it.parent as? ViewGroup)?.removeView(it) }
+        chargeLayer = null
+        charge = null
+        SmartiscanKeyguardTouch.charging = false
         layers = emptyList()
         wallpaperView = null
         blurView = null
@@ -506,6 +604,8 @@ class SmartiscanKeyguardSection @Inject constructor(
 
     private companion object {
         /** A11 Settings.Global enable_torch_via_back_key / Settings.System keyguard_torch_via_back_key_counts. */
+        /** A11 Settings.Global keyguard_charging_anim: 0 default style, 1 moon. */
+        const val CHARGE_STYLE = "smartiscan_keyguard_charging_anim"
         /** A11 Settings.Global prevent_locked_screen_wrong_touch_enable (DEFAULTS.md). */
         const val POCKET = "smartiscan_lockscreen_anti_touch"
         const val TORCH_VIA_BACK = "smartiscan_keyguard_torch_via_back"
@@ -554,11 +654,20 @@ object SmartiscanKeyguardTouch {
      * NotificationShadeWindowViewController.dispatchTouchEvent: true drops the event (A11 KeyguardHostView
      * returns false on ACTION_DOWN in pocket and disables the shade expansion).
      */
+    /** The A11 charging animation is on screen: a touch only stops it (BaseChargeView.dispatchTouchEvent). */
+    internal var charging = false
+    internal var chargeStop: (() -> Unit)? = null
+
     @JvmStatic
     fun dropForPocket(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-            pocketDrop = pocket && host?.isShown == true && !bouncer
-            if (pocketDrop) pocketToast?.invoke()
+            if (charging) {
+                chargeStop?.invoke()
+                pocketDrop = true
+            } else {
+                pocketDrop = pocket && host?.isShown == true && !bouncer
+                if (pocketDrop) pocketToast?.invoke()
+            }
         }
         val result = pocketDrop
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) pocketDrop = false
