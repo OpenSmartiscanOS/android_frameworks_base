@@ -195,6 +195,7 @@ constructor(
     private val smartiscanQsHost: QSHost,
     private val smartiscanBrightnessFactory: BrightnessController.Factory,
     private val smartiscanActivityStarter: ActivityStarter,
+    private val smartiscanKeyguardState: com.android.systemui.statusbar.policy.KeyguardStateController,
     private val qsFragmentComposeViewModelFactory: QSFragmentComposeViewModel.Factory,
     @QSFragmentComposeClippingTableLog private val qsClippingTableLogBuffer: TableLogBuffer,
     private val dumpManager: DumpManager,
@@ -299,7 +300,7 @@ constructor(
             FrameLayout.LayoutParams.MATCH_PARENT,
         )
         smartiscanTiles = QsTilesBridge(frame, composeView, smartiscanQsHost,
-            smartiscanBrightnessFactory, smartiscanActivityStarter)
+            smartiscanBrightnessFactory, smartiscanActivityStarter, smartiscanKeyguardState)
         return frame
     }
 

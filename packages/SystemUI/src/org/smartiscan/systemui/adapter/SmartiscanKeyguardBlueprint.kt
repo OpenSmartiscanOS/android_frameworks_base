@@ -111,6 +111,124 @@ class SmartiscanKeyguardSection @Inject constructor(
         override fun onFlashlightAvailabilityChanged(available: Boolean) {}
     }
     private var batteryLevel = 100
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var torchDialog: android.app.Dialog? = null
+
+    /**
+     * A11 KeyguardViewManager.handleBackKeyDown / mPendingLongBackRun (-07): Back held on the lockscreen for
+     * 3 s (user 2026-12-11: as the A11 text says, A11 code waits 1 s) switches the torch; the first time asks.
+     * Only three-button navigation and keyboards send a held Back; gesture navigation has none (as in A11).
+     */
+    private val backHold = Runnable { onBackHeld() }
+
+    // --- A11 pocket mode (-08, KeyguardViewManager proximity + PreventMistakenlyTouchHelper toast) --------
+
+    private var sensors: android.hardware.SensorManager? = null
+    private var proximity: android.hardware.Sensor? = null
+    private var pocketRegistered = false
+    /** Volume up + down pressed together: off until the next screen on (A11 mDisablePreventTouchWindow). */
+    private var pocketDismissed = false
+    private var volumeUpDown = 0L
+    private var volumeDownDown = 0L
+    private val pocketListener = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val max = proximity?.maximumRange ?: 5.000305f
+            setPocket(e.values[0] < max)
+        }
+        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+    }
+
+    private fun setPocket(near: Boolean) {
+        if (SmartiscanKeyguardTouch.pocket == near) return
+        SmartiscanKeyguardTouch.pocket = near
+    }
+
+    /** A11 updateProxySensorState: switch on, not dismissed, lockscreen shown and the screen on. Main thread. */
+    private fun updatePocket() {
+        val h = host
+        val enabled = h != null && android.provider.Settings.Secure.getInt(h.context.contentResolver, POCKET, 0) == 1
+        val want = enabled && !pocketDismissed && SmartiscanKeyguardTouch.awake && h!!.isShown && !hiddenByState
+        if (want == pocketRegistered) return
+        val sm = sensors ?: return
+        val sensor = proximity ?: return
+        if (want) sm.registerListener(pocketListener, sensor, android.hardware.SensorManager.SENSOR_DELAY_FASTEST, mainHandler)
+        else { sm.unregisterListener(pocketListener); setPocket(false) }
+        pocketRegistered = want
+    }
+
+    /** A11 PhoneWindowManagerSMT: volume up and down within 400 ms leave pocket mode for this screen on. */
+    private fun onVolumeKey(event: android.view.KeyEvent) {
+        if (event.action != android.view.KeyEvent.ACTION_DOWN || event.repeatCount != 0) return
+        when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_VOLUME_UP -> volumeUpDown = event.eventTime
+            android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> volumeDownDown = event.eventTime
+            else -> return
+        }
+        if (volumeUpDown > 0 && volumeDownDown > 0 && kotlin.math.abs(volumeUpDown - volumeDownDown) < 400 &&
+                pocketRegistered) {
+            pocketDismissed = true
+            updatePocket()
+        }
+    }
+
+    private fun onBackKey(event: android.view.KeyEvent) {
+        onVolumeKey(event)
+        if (event.keyCode != android.view.KeyEvent.KEYCODE_BACK) return
+        when (event.action) {
+            android.view.KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+                mainHandler.removeCallbacks(backHold)
+                val h = host
+                if (h != null && h.isShown && SmartiscanKeyguardTouch.awake && !bouncerInteractor.isBouncerShowing())
+                    mainHandler.postDelayed(backHold, 3000)
+            }
+            else -> {
+                mainHandler.removeCallbacks(backHold)
+                // The held Back is released: the ask dialog may take keys now (else this UP would close it).
+                if (event.action == android.view.KeyEvent.ACTION_UP) torchDialog?.window?.clearFlags(
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            }
+        }
+    }
+
+    private fun onBackHeld() {
+        val h = host ?: return
+        val ctx = h.context
+        // A11 order: camera in use, battery <= 1 %, then the switch (the ultra-low battery mode is not built).
+        if (!flashlightController.isAvailable) { widgetCallbacks.showToast(ctx.getString(R.string.smartiscan_kg_torch_camera)); return }
+        if (batteryLevel <= 1) { widgetCallbacks.showToast(ctx.getString(R.string.smartiscan_kg_torch_low_battery)); return }
+        val resolver = ctx.contentResolver
+        val enabled = android.provider.Settings.Secure.getInt(resolver, TORCH_VIA_BACK, 0) == 1
+        val asked = android.provider.Settings.Secure.getInt(resolver, TORCH_BACK_ASKED, 0) == 1
+        if (enabled) {
+            flashlightController.setFlashlight(!flashlightController.isEnabled)
+            if (!asked) android.provider.Settings.Secure.putInt(resolver, TORCH_BACK_ASKED, 1)
+        } else if (!asked && torchDialog == null) {
+            showTorchDialog(ctx)
+        }
+    }
+
+    /** A11 showTorchAlertDialog: TYPE_KEYGUARD_DIALOG, "开启" enables and switches the torch on. */
+    private fun showTorchDialog(ctx: android.content.Context) {
+        val resolver = ctx.contentResolver
+        val dialog = org.smartiscan.ui.app.AlertDialog.Builder(ctx)
+            .setTitle(R.string.smartiscan_kg_torch_ask_title)
+            .setMessage(R.string.smartiscan_kg_torch_ask_text)
+            .setNegativeButton(R.string.smartiscan_kg_torch_ask_no) { _, _ ->
+                android.provider.Settings.Secure.putInt(resolver, TORCH_BACK_ASKED, 1)
+            }
+            .setPositiveButton(R.string.smartiscan_kg_torch_ask_ok) { _, _ ->
+                android.provider.Settings.Secure.putInt(resolver, TORCH_BACK_ASKED, 1)
+                android.provider.Settings.Secure.putInt(resolver, TORCH_VIA_BACK, 1)
+                flashlightController.setFlashlight(!flashlightController.isEnabled)
+            }
+            .setOnDismissListener { torchDialog = null }
+            .create()
+        dialog.window?.setType(android.view.WindowManager.LayoutParams.TYPE_KEYGUARD_DIALOG)
+        // Shown while Back is still held: keys stay with the lockscreen until the release.
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        torchDialog = dialog
+        dialog.show()
+    }
     private var batteryCharging = false
     private var powerSave = false
     private val batteryCallback = object : com.android.systemui.statusbar.policy.BatteryController.BatteryStateChangeCallback {
@@ -284,6 +402,7 @@ class SmartiscanKeyguardSection @Inject constructor(
                         host?.reset()
                     }
                     holder.visibility = if (hiddenByState) View.INVISIBLE else View.VISIBLE
+                    updatePocket()
                     // The camera curtain stays until the camera occludes the keyguard (or it is gone).
                     cameraLayer?.visibility = if (step.transitionState == TransitionState.FINISHED &&
                             (to == KeyguardState.OCCLUDED || to == KeyguardState.GONE) || hiddenByState)
@@ -295,6 +414,32 @@ class SmartiscanKeyguardSection @Inject constructor(
                 }
             }
             launch {
+                val ctx = constraintLayout.context
+                sensors = ctx.getSystemService(android.hardware.SensorManager::class.java)
+                proximity = sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY)
+                val pocketObserver = object : android.database.ContentObserver(mainHandler) {
+                    override fun onChange(selfChange: Boolean) { updatePocket() }
+                }
+                ctx.contentResolver.registerContentObserver(
+                    android.provider.Settings.Secure.getUriFor(POCKET), false, pocketObserver)
+                SmartiscanKeyguardTouch.pocketToast = {
+                    host?.let { h ->
+                        StyleCache.state.value.toast?.let { st ->
+                            // A11 PreventMistakenlyTouchHelper: Toast of 3000 ms
+                            h.showToast(org.smartiscan.systemui.SystemToast(h.context,
+                                h.context.getString(R.string.smartiscan_kg_pocket_toast), st), 3000)
+                        }
+                    }
+                }
+                try { kotlinx.coroutines.awaitCancellation() } finally {
+                    ctx.contentResolver.unregisterContentObserver(pocketObserver)
+                    if (pocketRegistered) { sensors?.unregisterListener(pocketListener); pocketRegistered = false }
+                    setPocket(false)
+                    SmartiscanKeyguardTouch.pocketToast = null
+                }
+            }
+            launch {
+                SmartiscanKeyguardTouch.keyListener = ::onBackKey
                 updateMonitor.registerCallback(fingerprintCallback)
                 flashlightController.addCallback(flashlightListener)
                 batteryController.addCallback(batteryCallback)
@@ -302,16 +447,21 @@ class SmartiscanKeyguardSection @Inject constructor(
                     kotlinx.coroutines.awaitCancellation()
                 } finally {
                     updateMonitor.removeCallback(fingerprintCallback)
+                    SmartiscanKeyguardTouch.keyListener = null
+                    mainHandler.removeCallbacks(backHold)
+                    torchDialog?.dismiss()
                     flashlightController.removeCallback(flashlightListener)
                     batteryController.removeCallback(batteryCallback)
                 }
             }
             launch {
                 powerInteractor.isAwake.collect { awake ->
+                    if (awake) { pocketDismissed = false; volumeUpDown = 0; volumeDownDown = 0 }
                     if (!awake) fingerprintFailures = 0
                     if (!awake) host?.reset() else updateRebootTip()
                     host?.main?.setBreathing(awake)
                     SmartiscanKeyguardTouch.awake = awake
+                    updatePocket()
                 }
             }
             launch {
@@ -355,6 +505,11 @@ class SmartiscanKeyguardSection @Inject constructor(
     }
 
     private companion object {
+        /** A11 Settings.Global enable_torch_via_back_key / Settings.System keyguard_torch_via_back_key_counts. */
+        /** A11 Settings.Global prevent_locked_screen_wrong_touch_enable (DEFAULTS.md). */
+        const val POCKET = "smartiscan_lockscreen_anti_touch"
+        const val TORCH_VIA_BACK = "smartiscan_keyguard_torch_via_back"
+        const val TORCH_BACK_ASKED = "smartiscan_keyguard_torch_back_asked"
         val HIDDEN = setOf(KeyguardState.OFF, KeyguardState.DOZING, KeyguardState.AOD, KeyguardState.DREAMING,
             KeyguardState.GLANCEABLE_HUB)
     }
@@ -376,12 +531,38 @@ object SmartiscanKeyguardTouch {
     internal var bouncer = false
     /** A non-secure A11 swipe asked for the surface behind (KeyguardUnlockAnimationController). */
     @JvmStatic var surfaceSwipe = false
+    /** Lockscreen key events seen by the shade window (observed, never consumed). Main thread. */
+    internal var keyListener: ((android.view.KeyEvent) -> Unit)? = null
+
+    /** WindowRootViewKeyEventHandler.dispatchKeyEventPreIme: every key event of the shade window. */
+    @JvmStatic
+    fun onKeyEvent(event: android.view.KeyEvent) { keyListener?.invoke(event) }
     private var owning = false
 
     /** The unlock page verified (A11 snapToTopDismiss): the lockscreen slides up with it. */
     @JvmStatic
     fun slideOut(duration: Long) {
         host?.slideOut(duration)
+    }
+
+    /** A11 pocket mode: proximity near on the lockscreen, every touch of the shade window is ignored. */
+    internal var pocket = false
+    internal var pocketToast: (() -> Unit)? = null
+    private var pocketDrop = false
+
+    /**
+     * NotificationShadeWindowViewController.dispatchTouchEvent: true drops the event (A11 KeyguardHostView
+     * returns false on ACTION_DOWN in pocket and disables the shade expansion).
+     */
+    @JvmStatic
+    fun dropForPocket(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            pocketDrop = pocket && host?.isShown == true && !bouncer
+            if (pocketDrop) pocketToast?.invoke()
+        }
+        val result = pocketDrop
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) pocketDrop = false
+        return result
     }
 
     @JvmStatic

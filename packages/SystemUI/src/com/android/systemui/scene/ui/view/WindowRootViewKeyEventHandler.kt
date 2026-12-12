@@ -35,6 +35,9 @@ constructor(
     }
 
     fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
+        // Smartiscan P1.4 -07: the A11 lockscreen watches a held Back. Pre-IME, because the back dispatcher
+        // consumes KEYCODE_BACK before the view hierarchy sees it. Observes only.
+        org.smartiscan.systemui.adapter.SmartiscanKeyguardTouch.onKeyEvent(event)
         return sysUIKeyEventHandlerLazy.get().dispatchKeyEventPreIme(event)
     }
 

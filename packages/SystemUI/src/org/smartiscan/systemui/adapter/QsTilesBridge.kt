@@ -37,6 +37,7 @@ class QsTilesBridge(
     private val host: QSHost,
     private val brightnessFactory: BrightnessController.Factory,
     private val activityStarter: ActivityStarter,
+    private val keyguardState: com.android.systemui.statusbar.policy.KeyguardStateController,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { r ->
@@ -140,7 +141,14 @@ class QsTilesBridge(
                 // dialog on click and toggle on their secondary (header) click.
                 available(key) && key in DIRECT_TOGGLE -> tiles[key]?.secondaryClick(null)
                 // A11 MobileDataTile switches at once; the A16 tile asks for confirmation before turning data on.
-                available(key) && key == "cell" -> setMobileData(states[key]?.active != true)
+                // P1.4 -21 (A11 switch_mobile_mode): on a secure lockscreen not yet verified, unlock first and
+                // switch after the keyguard is gone; an insecure lockscreen switches at once.
+                available(key) && key == "cell" -> {
+                    val enable = states[key]?.active != true
+                    if (keyguardState.isShowing && keyguardState.isMethodSecure && !keyguardState.isUnlocked)
+                        activityStarter.postQSRunnableDismissingKeyguard { setMobileDataAfterUnlock(enable) }
+                    else setMobileData(enable)
+                }
                 available(key) -> tiles[key]?.click(null)
                 // A11 has no unavailable state (VpnTile opens the VPN settings): a native tile that exists but
                 // is unavailable right now opens its settings page instead.
@@ -342,6 +350,22 @@ class QsTilesBridge(
                 .createForSubscriptionId(sub)
                 .setDataEnabledForReason(android.telephony.TelephonyManager.DATA_ENABLED_REASON_USER, enable)
         }
+    }
+
+    /**
+     * After the keyguard is gone the shade page may have been rebuilt (new token), so this one does not check
+     * the registration; the application context outlives the page.
+     */
+    private fun setMobileDataAfterUnlock(enable: Boolean) {
+        val context = frame.context.applicationContext
+        // the bridge (and its worker) may be disposed by now: a short thread of its own
+        Thread({
+            val sub = android.telephony.SubscriptionManager.getDefaultDataSubscriptionId()
+            if (sub == android.telephony.SubscriptionManager.INVALID_SUBSCRIPTION_ID) return@Thread
+            context.getSystemService(android.telephony.TelephonyManager::class.java)
+                .createForSubscriptionId(sub)
+                .setDataEnabledForReason(android.telephony.TelephonyManager.DATA_ENABLED_REASON_USER, enable)
+        }, "SmartiscanQsData").start()
     }
 
     private fun message(chinese: String, english: String) {

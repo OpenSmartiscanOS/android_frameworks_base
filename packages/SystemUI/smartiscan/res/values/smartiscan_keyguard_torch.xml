@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.4 stage 5: A11 KeyguardSmartisan long_click_back_alert_*, alert_disable_flashlight. -->
+<resources>
+    <string name="smartiscan_kg_torch_ask_title">Launch Quick Flashlight?</string>
+    <string name="smartiscan_kg_torch_ask_text">You have just triggered the Quick Flashlight feature. When the screen is lit up and you are the lockscreen, just press and hold the Back button for 3 seconds to quickly turn on the flashlight. Do you want to start using this feature now?</string>
+    <string name="smartiscan_kg_torch_ask_ok">Enable</string>
+    <string name="smartiscan_kg_torch_ask_no">No thanks</string>
+    <string name="smartiscan_kg_torch_camera">Please turn off camera before using flashlight</string>
+    <!-- A11 SmartisanSystemUI prevent_touch_title_toast (pocket mode) -->
+    <string name="smartiscan_kg_pocket_toast">Please do not cover the top side of the display. Alternatively you can press and hold Volume Up and Volume Down to unlock</string>
+</resources>

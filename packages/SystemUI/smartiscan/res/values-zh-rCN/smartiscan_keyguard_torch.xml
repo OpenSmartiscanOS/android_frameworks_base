@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smartiscan_kg_torch_ask_title">是否启动快捷手电筒功能</string>
+    <string name="smartiscan_kg_torch_ask_text">你刚才触发了 “快捷手电筒” 功能。亮屏时，在锁屏界面长按返回键 3 秒可快速打开手电筒，是否启用该功能？</string>
+    <string name="smartiscan_kg_torch_ask_ok">开启</string>
+    <string name="smartiscan_kg_torch_ask_no">不用了</string>
+    <string name="smartiscan_kg_torch_camera">请关闭相机后再使用手电筒</string>
+    <!-- A11 SmartisanSystemUI prevent_touch_title_toast (pocket mode) -->
+    <string name="smartiscan_kg_pocket_toast">已触发防误触模式，请勿遮挡屏幕顶端。可同时按下“音量＋”和“音量－”退出该模式</string>
+</resources>

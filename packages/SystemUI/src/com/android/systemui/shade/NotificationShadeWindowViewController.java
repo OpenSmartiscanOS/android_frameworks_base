@@ -419,6 +419,10 @@ public class NotificationShadeWindowViewController implements Dumpable {
                     return logDownOrFalseResultDispatch(ev,
                             "Ignoring touch while statusBarView not yet set", false);
                 }
+                // Smartiscan P1.4 -08: A11 pocket mode drops every touch on the lockscreen.
+                if (org.smartiscan.systemui.adapter.SmartiscanKeyguardTouch.dropForPocket(ev)) {
+                    return logDownOrFalseResultDispatch(ev, "Smartiscan pocket mode", false);
+                }
                 boolean isDown = ev.getActionMasked() == MotionEvent.ACTION_DOWN;
                 boolean isUp = ev.getActionMasked() == MotionEvent.ACTION_UP;
                 boolean isCancel = ev.getActionMasked() == MotionEvent.ACTION_CANCEL;
