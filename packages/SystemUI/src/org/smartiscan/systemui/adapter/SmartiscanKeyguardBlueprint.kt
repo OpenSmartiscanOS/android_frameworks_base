@@ -238,6 +238,34 @@ class SmartiscanKeyguardSection @Inject constructor(
         }
     }
 
+    // --- A11 KeyguardViewPager auto change (-17): the wallpaper app sets the next lock wallpaper ----------
+
+    private var lastWallpaperChange = 0L
+
+    /**
+     * A11 scheduleChangeWallpaper on screen on and screen off: frequency 0 changes every time (A11 changes on
+     * both, so twice per on/off cycle), N minutes changes when N minutes have passed since the last change.
+     * The change itself is the wallpaper app's next_lock_wallpaper (FLAG_LOCK); the lockscreen redraws from
+     * the wallpaper change.
+     */
+    private fun maybeChangeWallpaper(ctx: android.content.Context) {
+        val r = ctx.contentResolver
+        if (android.provider.Settings.Secure.getInt(r, AUTO_WALLPAPER, 0) != 1) return
+        if (!keyguardStateController.isShowing) return
+        val minutes = android.provider.Settings.Secure.getInt(r, AUTO_WALLPAPER_MINUTES, 0)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (minutes > 0 && lastWallpaperChange != 0L && now - lastWallpaperChange < minutes * 60_000L) return
+        if (minutes > 0 && lastWallpaperChange == 0L) { lastWallpaperChange = now; return }
+        lastWallpaperChange = now
+        dockWorker.execute {
+            try {
+                r.call(android.net.Uri.parse("content://org.smartiscan.wallpaper"), "next_lock_wallpaper", null, null)
+            } catch (e: RuntimeException) {
+                android.util.Log.w("SmartiscanKeyguard", "next_lock_wallpaper: $e")
+            }
+        }
+    }
+
     // --- A11 pocket mode (-08, KeyguardViewManager proximity + PreventMistakenlyTouchHelper toast) --------
 
     private var sensors: android.hardware.SensorManager? = null
@@ -609,6 +637,7 @@ class SmartiscanKeyguardSection @Inject constructor(
             launch {
                 powerInteractor.isAwake.collect { awake ->
                     if (awake) { pocketDismissed = false; volumeUpDown = 0; volumeDownDown = 0 }
+                    host?.context?.let(::maybeChangeWallpaper)
                     if (!awake) { fingerprintFailures = 0; charge?.stop(true) }
                     if (!awake) host?.reset() else updateRebootTip()
                     host?.main?.setBreathing(awake)
@@ -661,6 +690,9 @@ class SmartiscanKeyguardSection @Inject constructor(
 
     private companion object {
         /** A11 Settings.Global enable_torch_via_back_key / Settings.System keyguard_torch_via_back_key_counts. */
+        /** Wallpaper app keys (P1.4w, user decision 7): auto change switch and frequency in minutes. */
+        const val AUTO_WALLPAPER = "smartiscan_wallpaper_auto_switch"
+        const val AUTO_WALLPAPER_MINUTES = "smartiscan_wallpaper_auto_switch_minutes"
         /** Dock clock page while charging (A11 showed it on the Smartisan wireless dock only). */
         const val DOCK_CLOCK = "smartiscan_keyguard_charging_clock"
         /** A11 Settings.Global clock_theme_style: 0 Flip, 1 Rolling, 2 LCD, 3 Rolling 2. */

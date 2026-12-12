@@ -22,6 +22,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     coreApp="true">
 
+    <!-- Smartiscan P1.4w: lockscreen auto wallpaper change through the wallpaper app (next_lock_wallpaper). -->
+    <uses-permission android:name="org.smartiscan.permission.WALLPAPER_HISTORY" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Used to read wallpaper -->
