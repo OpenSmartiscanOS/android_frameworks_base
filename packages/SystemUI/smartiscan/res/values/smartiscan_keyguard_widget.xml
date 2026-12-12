@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.4 stage 4: A11 KeyguardSmartisan widget page texts (same names without the prefix; wether_description). -->
+<resources>
+    <string name="smartiscan_kg_no_track">Playlist is Empty</string>
+    <string name="smartiscan_kg_music_in_call">Call in progress; end the call first to play music.</string>
+    <string name="smartiscan_kg_torch_low_battery">Unable to use Torch due to low battery level</string>
+    <string name="smartiscan_kg_previous_song">previous song</string>
+    <string name="smartiscan_kg_next_song">next song</string>
+    <string name="smartiscan_kg_play">play</string>
+    <string name="smartiscan_kg_pause">pause</string>
+    <string name="smartiscan_kg_track_name">Song Name</string>
+    <string name="smartiscan_kg_singer_name">Musician</string>
+    <string name="smartiscan_kg_no_weather">No data temporarily</string>
+    <string name="smartiscan_kg_default_temperature" translatable="false">--</string>
+    <string name="smartiscan_kg_aqi_good">Excellent</string>
+    <string name="smartiscan_kg_aqi_moderate">Good</string>
+    <string name="smartiscan_kg_aqi_low">Lightly Polluted</string>
+    <string name="smartiscan_kg_aqi_middle">Moderate</string>
+    <string name="smartiscan_kg_aqi_high">Heavily Polluted</string>
+    <string name="smartiscan_kg_aqi_hazardous">Severely Polluted</string>
+    <string name="smartiscan_kg_unknown" translatable="false">\?</string>
+    <string-array name="smartiscan_kg_weather">
+        <item>Sunny</item>
+        <item>Cloudy</item>
+        <item>Overcast</item>
+        <item>Shower</item>
+        <item>Thundershower</item>
+        <item>Thundershower with Hail</item>
+        <item>Sleet</item>
+        <item>Light Rain</item>
+        <item>Moderate Rain</item>
+        <item>Heavy Rain</item>
+        <item>Storm</item>
+        <item>Heavy Storm</item>
+        <item>Severe Storm</item>
+        <item>Snow Flurry</item>
+        <item>Light Snow</item>
+        <item>Moderate Snow</item>
+        <item>Heavy Snow</item>
+        <item>Snowstorm</item>
+        <item>Foggy</item>
+        <item>Ice Rain</item>
+        <item>Duststorm</item>
+        <item>Moderate Rain</item>
+        <item>Heavy Rain</item>
+        <item>Storm</item>
+        <item>Heavy Storm</item>
+        <item>Severe Storm</item>
+        <item>Moderate Snow</item>
+        <item>Heavy Snow</item>
+        <item>Snowstorm</item>
+        <item>Dust</item>
+        <item>Sand</item>
+        <item>Sandstorm</item>
+        <item>Dense Fog</item>
+        <item>Heavy Dense Fog</item>
+        <item>Haze</item>
+        <item>Moderate Haze</item>
+        <item>Severe Haze</item>
+        <item>Hazardous Haze</item>
+        <item>heavy Fog</item>
+        <item>Extra-heavy Dense Fog</item>
+        <item>Unknown</item>
+    </string-array>
+    <!-- A11 Const.WHITE_LIST_MUSIC_PACKAGE (MagicFlow whitelist fallback) plus the music apps of this system.
+         Product overlays may change it. -->
+    <string-array name="smartiscan_kg_music_packages" translatable="false">
+        <item>org.smartiscan.music</item>
+        <item>org.lineageos.twelve</item>
+        <item>com.smartisanos.music</item>
+        <item>com.kugou.android</item>
+        <item>cn.kuwo.player</item>
+        <item>com.yibasan.lizhifm</item>
+        <item>fm.qingting.qtradio</item>
+        <item>com.tencent.qqmusic</item>
+        <item>com.netease.cloudmusic</item>
+        <item>fm.xiami.main</item>
+        <item>com.ximalaya.ting.android</item>
+        <item>com.spotify.music</item>
+        <item>com.douban.radio</item>
+        <item>com.tencent.radio</item>
+        <item>com.luojilab.player</item>
+    </string-array>
+</resources>

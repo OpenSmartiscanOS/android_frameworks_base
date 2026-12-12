@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.4 stage 4: A11 KeyguardSmartisan widget page texts. -->
+<resources>
+    <string name="smartiscan_kg_no_track">没有可播放的歌曲</string>
+    <string name="smartiscan_kg_music_in_call">正在通话中，请挂断后使用</string>
+    <string name="smartiscan_kg_torch_low_battery">电量过低，无法使用手电筒</string>
+    <string name="smartiscan_kg_previous_song">上一首</string>
+    <string name="smartiscan_kg_next_song">下一首</string>
+    <string name="smartiscan_kg_play">播放</string>
+    <string name="smartiscan_kg_pause">暂停</string>
+    <string name="smartiscan_kg_track_name">歌曲名称</string>
+    <string name="smartiscan_kg_singer_name">歌手名称</string>
+    <string name="smartiscan_kg_aqi_good">優</string>
+    <string name="smartiscan_kg_aqi_moderate">良</string>
+    <string name="smartiscan_kg_aqi_low">輕度污染</string>
+    <string name="smartiscan_kg_aqi_middle">中度污染</string>
+    <string name="smartiscan_kg_aqi_high">重度污染</string>
+    <string name="smartiscan_kg_aqi_hazardous">嚴重污染</string>
+    <string-array name="smartiscan_kg_weather">
+        <item>晴</item>
+        <item>多雲</item>
+        <item>陰</item>
+        <item>陣雨</item>
+        <item>雷陣雨</item>
+        <item>雷陣雨伴有冰雹</item>
+        <item>雨夹雪</item>
+        <item>小雨</item>
+        <item>中雨</item>
+        <item>大雨</item>
+        <item>暴雨</item>
+        <item>大暴雨</item>
+        <item>特大暴雨</item>
+        <item>陣雪</item>
+        <item>小雪</item>
+        <item>中雪</item>
+        <item>大雪</item>
+        <item>暴雪</item>
+        <item>霧</item>
+        <item>凍雨</item>
+        <item>沙塵暴</item>
+        <item>中雨</item>
+        <item>大雨</item>
+        <item>暴雨</item>
+        <item>大暴雨</item>
+        <item>特大暴雨</item>
+        <item>中雪</item>
+        <item>大雪</item>
+        <item>暴雪</item>
+        <item>浮塵</item>
+        <item>揚沙</item>
+        <item>強沙塵暴</item>
+        <item>浓雾</item>
+        <item>强浓雾</item>
+        <item>霾</item>
+        <item>中度霾</item>
+        <item>重度霾</item>
+        <item>严重霾</item>
+        <item>大雾</item>
+        <item>特强浓雾</item>
+        <item>無</item>
+    </string-array>
+</resources>

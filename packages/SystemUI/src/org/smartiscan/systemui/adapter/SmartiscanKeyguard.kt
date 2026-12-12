@@ -171,6 +171,8 @@ class KeyguardRuntime @Inject constructor(
         for (key in listOf("keyguard.camera.splash", "keyguard.reboot_hint.bg", "keyguard.reboot_hint.bg_multi")) {
             manager.getDrawable(key)?.constantState?.let { art[key] = it }
         }
+        // Stage 4 widget page; missing art leaves the element empty.
+        for (key in WIDGET_KEYS) manager.getDrawable(key)?.constantState?.let { art[key] = it }
         val regular = if (manager.getFont("font.ui.regular", Fonts.WEIGHT_REGULAR) != null)
             Fonts.typeface(context, Fonts.WEIGHT_REGULAR) else Typeface.DEFAULT
         val bold = if (manager.getFont("font.ui.bold", Fonts.WEIGHT_BOLD) != null)
@@ -309,6 +311,12 @@ class KeyguardRuntime @Inject constructor(
 
     companion object {
         const val SWITCH = "smartiscan_keyguard"
+        private val WIDGET_KEYS = listOf("keyguard.widget.unlock_handle", "keyguard.widget.unlock_handle_dark",
+            "keyguard.weather.aqi_bg", "keyguard.music.prev", "keyguard.music.next", "keyguard.music.play",
+            "keyguard.music.pause", "keyguard.music.album_play", "keyguard.music.album_pause",
+            "keyguard.music.default_cover", "keyguard.music.fallback_cover.kgou", "keyguard.music.app_icon",
+            "keyguard.torch.on", "keyguard.torch.off") +
+            listOf("kgou", "kwo", "liz", "qingt", "qq", "wyy", "xiam", "xmly", "spotify").map { "keyguard.music.app_icon.$it" }
         private const val TAG = "SmartiscanKeyguard"
     }
 }

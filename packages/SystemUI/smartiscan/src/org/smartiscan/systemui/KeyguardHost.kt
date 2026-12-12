@@ -69,14 +69,13 @@ class KeyguardHostLayout(
     context: Context,
     private val style: KeyguardStyle,
     private val callbacks: KeyguardHostCallbacks,
+    widgetCallbacks: KeyguardWidgetCallbacks,
 ) : FrameLayout(context) {
     val main = KeyguardMainView(context, style)
-    /** widget_container (stage 4 content), paddingLeft/Right 96. */
-    val widgetPage = FrameLayout(context).apply {
-        setPadding(px(96f).toInt(), 0, px(96f).toInt(), 0)
-        clipToPadding = false
-        alpha = 0f
-    }
+    /** widget_container: weather, music, recorder and torch (KeyguardWidgetPage). */
+    val widgetPage = KeyguardWidgetPage(context, style, widgetCallbacks).apply { alpha = 0f }
+    private val music = KeyguardMusicSource(context, widgetPage.music, widgetCallbacks)
+    private val weather = KeyguardWeatherSource(context, widgetPage.weather)
     private val cameraSplash = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }
     private val cameraPage = FrameLayout(context).apply {
         setBackgroundColor(Color.BLACK)
@@ -109,6 +108,8 @@ class KeyguardHostLayout(
     private var secureSlide = false
     private var pure = false
     private var lastClick = 0L
+    /** The DOWN reached this view: no button below took it (A11 KeyguardHostView.onTouchEvent). */
+    private var selfDown = false
 
     init {
         addView(cameraPage, LayoutParams(-1, -1))
@@ -116,7 +117,20 @@ class KeyguardHostLayout(
         addView(main, LayoutParams(-1, -1))
         main.widgetButton.setOnClickListener { if (calm()) switchTo(Page.WIDGET, 0f) }
         main.cameraButton.setOnClickListener { if (calm()) switchTo(Page.CAMERA, 0f) }
+        widgetPage.music.controls = music
         applyPages()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        music.start()
+        weather.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        music.stop()
+        weather.stop()
+        super.onDetachedFromWindow()
     }
 
     fun setCameraSplash(d: Drawable?) { cameraSplash.setImageDrawable(d) }
@@ -159,13 +173,17 @@ class KeyguardHostLayout(
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         // Buttons keep their clicks; any slide beyond the dead zones belongs to the host.
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) { track(ev); return false }
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) { selfDown = false; track(ev); return false }
         track(ev)
         return state == 2 || state == 6
     }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked != MotionEvent.ACTION_DOWN) track(ev)
+        else {
+            selfDown = true
+            if (page == Page.WIDGET && state == 1) widgetPage.onTouchDown(ev)
+        }
         return true
     }
 
@@ -182,7 +200,10 @@ class KeyguardHostLayout(
             }
             MotionEvent.ACTION_MOVE -> move(ev)
             MotionEvent.ACTION_UP -> { up(ev); recycle() }
-            MotionEvent.ACTION_CANCEL -> { if (state != 0) release(0f, 0f); state = 0; main.pressZoom(false); recycle() }
+            MotionEvent.ACTION_CANCEL -> {
+                if (state != 0) release(0f, 0f)
+                state = 0; main.pressZoom(false); widgetPage.onTouchUp(); recycle()
+            }
         }
     }
 
@@ -198,10 +219,12 @@ class KeyguardHostLayout(
                 secureSlide = callbacks.isSecure()
                 if (!secureSlide) callbacks.onSlideStart()
                 main.pressZoom(false)
+                widgetPage.onTouchUp()
             } else if (abs(offX) > deadX && !main.rebootLocked) {
                 state = 6
                 horizontalDead = deadX
                 main.pressZoom(false)
+                widgetPage.onTouchUp()
             } else return
         }
         if (state == 2) {
@@ -220,9 +243,18 @@ class KeyguardHostLayout(
         vt?.computeCurrentVelocity(1000)
         val vx = vt?.xVelocity ?: 0f
         val vy = vt?.yVelocity ?: 0f
+        widgetPage.onTouchUp()
+        if (state == 1 && page == Page.WIDGET) {
+            // A11 TPageMgr.onClick: a short tap (< 200 ms, < 25 px, contact size < 0.7) on a widget container.
+            if (selfDown && ev.eventTime - downTime < 200 && abs(ev.x - downX) < px(25f) &&
+                    abs(ev.y - downY) < px(25f) && ev.size < 0.7f) widgetPage.onClick(ev)
+            state = 0
+            return
+        }
         if (state == 1) {
             val dt = ev.eventTime - downTime
-            if (dt < 200 && abs(ev.x - downX) < px(25f) && abs(ev.y - downY) < px(25f) && page == Page.MAIN &&
+            // A button below took the DOWN (its own click): not a tap on the wallpaper.
+            if (selfDown && dt < 200 && abs(ev.x - downX) < px(25f) && abs(ev.y - downY) < px(25f) && page == Page.MAIN &&
                     !main.rebootLocked) {
                 setPure(!pure, true)
             } else if (pure) {
@@ -443,6 +475,29 @@ class KeyguardHostLayout(
             })
             start()
         }
+    }
+
+    // --- toast (A11 ToastKeyguard: shown inside the lockscreen, one at a time) -------------------------------
+
+    private var toast: View? = null
+
+    fun showToast(t: SystemToast, durationMs: Long) {
+        toast?.let { removeView(it) }
+        val v = t.view
+        toast = v
+        addView(v, LayoutParams(-2, -2, t.gravity).apply { bottomMargin = t.yOffset })
+        t.enter().start()
+        v.postDelayed({
+            if (toast !== v) return@postDelayed
+            t.exit().apply {
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (toast === v) { removeView(v); toast = null }
+                    }
+                })
+                start()
+            }
+        }, durationMs)
     }
 
     // --- pure wallpaper ------------------------------------------------------------------------------------

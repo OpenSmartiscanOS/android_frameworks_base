@@ -87,8 +87,42 @@ class SmartiscanKeyguardSection @Inject constructor(
         dagger.Lazy<com.android.systemui.keyguard.KeyguardUnlockAnimationController>,
     private val updateMonitor: com.android.keyguard.KeyguardUpdateMonitor,
     private val selectedUser: com.android.systemui.user.domain.interactor.SelectedUserInteractor,
+    private val flashlightController: com.android.systemui.statusbar.policy.FlashlightController,
+    private val batteryController: com.android.systemui.statusbar.policy.BatteryController,
+    private val activityStarter: com.android.systemui.plugins.ActivityStarter,
     @Application private val scope: CoroutineScope,
 ) : KeyguardSection() {
+    /** Stage 4 widget page: torch (FlashlightController), app launch and the lockscreen toast. */
+    private val widgetCallbacks = object : org.smartiscan.systemui.KeyguardWidgetCallbacks {
+        override fun setTorch(on: Boolean) { flashlightController.setFlashlight(on) }
+        override fun launchDismissingKeyguard(intent: android.content.Intent) {
+            activityStarter.postStartActivityDismissingKeyguard(intent, 0)
+        }
+        override fun showToast(text: CharSequence) {
+            val h = host ?: return
+            val toastStyle = StyleCache.state.value.toast ?: return
+            // A11 ToastKeyguard with LENGTH_SHORT (2 s)
+            h.showToast(org.smartiscan.systemui.SystemToast(h.context, text, toastStyle), 2000)
+        }
+    }
+    private val flashlightListener = object : com.android.systemui.statusbar.policy.FlashlightController.FlashlightListener {
+        override fun onFlashlightChanged(enabled: Boolean) { host?.post { host?.widgetPage?.setTorchState(enabled) } }
+        override fun onFlashlightError() {}
+        override fun onFlashlightAvailabilityChanged(available: Boolean) {}
+    }
+    private var batteryLevel = 100
+    private var batteryCharging = false
+    private var powerSave = false
+    private val batteryCallback = object : com.android.systemui.statusbar.policy.BatteryController.BatteryStateChangeCallback {
+        override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
+            batteryLevel = level; batteryCharging = charging
+            host?.widgetPage?.setBattery(level, charging, powerSave)
+        }
+        override fun onPowerSaveChanged(isPowerSave: Boolean) {
+            powerSave = isPowerSave
+            host?.widgetPage?.setBattery(batteryLevel, batteryCharging, powerSave)
+        }
+    }
     private var fingerprintFailures = 0
     private val fingerprintCallback = object : com.android.keyguard.KeyguardUpdateMonitorCallback() {
         override fun onBiometricAuthFailed(type: android.hardware.biometrics.BiometricSourceType) {
@@ -222,7 +256,7 @@ class SmartiscanKeyguardSection @Inject constructor(
                     } else {
                         if (hostStyle !== style) {
                             holder.removeAllViews()
-                            host = KeyguardHostLayout(holder.context, style, callbacks).also {
+                            host = KeyguardHostLayout(holder.context, style, callbacks, widgetCallbacks).also {
                                 it.main.setButtonLabels(holder.context.getString(R.string.smartiscan_kg_widget),
                                     holder.context.getString(R.string.smartiscan_kg_camera))
                                 it.wallpaperLayer = wallpaperView
@@ -230,12 +264,15 @@ class SmartiscanKeyguardSection @Inject constructor(
                                 it.blackLayer = layers.firstOrNull()
                                 cameraLayer?.let(it::attachCameraLayer)
                                 holder.addView(it, FrameLayout.LayoutParams(-1, -1))
+                                it.widgetPage.setTorchState(flashlightController.isEnabled)
+                                it.widgetPage.setBattery(batteryLevel, batteryCharging, powerSave)
                             }
                             hostStyle = style
                         }
                         host?.let { v ->
                             s.text?.let(v.main::setText)
                             v.main.setLightWallpaper(s.lightWallpaper)
+                            v.widgetPage.setLightWallpaper(s.lightWallpaper)
                             v.setCameraSplash(style.artwork["keyguard.camera.splash"]?.newDrawable(holder.resources))
                         }
                         SmartiscanKeyguardTouch.host = host
@@ -259,10 +296,14 @@ class SmartiscanKeyguardSection @Inject constructor(
             }
             launch {
                 updateMonitor.registerCallback(fingerprintCallback)
+                flashlightController.addCallback(flashlightListener)
+                batteryController.addCallback(batteryCallback)
                 try {
                     kotlinx.coroutines.awaitCancellation()
                 } finally {
                     updateMonitor.removeCallback(fingerprintCallback)
+                    flashlightController.removeCallback(flashlightListener)
+                    batteryController.removeCallback(batteryCallback)
                 }
             }
             launch {
