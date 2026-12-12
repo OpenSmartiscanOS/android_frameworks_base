@@ -198,6 +198,46 @@ class SmartiscanKeyguardSection @Inject constructor(
         mainHandler.post(chargeTick)
     }
 
+    // --- A11 WirelessChargingDisplay: dock clock while charging (user 2026-12-12) ----------------------
+
+    private var pluggedIn = false
+    private var dockWanted = -1 // style being shown or loaded, -1 none
+    private val dockWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "SmartiscanKgDock").apply { isDaemon = true }
+    }
+
+    /** Main thread: show or hide the clock page for the charging state and the two switches. */
+    private fun updateDock() {
+        val h = host
+        val ctx = h?.context
+        val enabled = ctx != null && android.provider.Settings.Secure.getInt(ctx.contentResolver, DOCK_CLOCK, 0) == 1
+        val styleIdx = if (ctx == null) 0 else
+            android.provider.Settings.Secure.getInt(ctx.contentResolver, DOCK_STYLE, 0).takeIf { it in 0..3 } ?: 0
+        val want = if (enabled && pluggedIn) styleIdx else -1
+        if (want == dockWanted) return
+        dockWanted = want
+        if (want < 0 || h == null || ctx == null) {
+            h?.hideDock()
+            KeyguardUi.pure.value = false
+            return
+        }
+        val keyStyle = hostStyle ?: return
+        val theme = org.smartiscan.sdk.theme.ThemeManager.from(ctx)
+        dockWorker.execute {
+            val art = org.smartiscan.systemui.KeyguardDockArt.load(theme::getDrawable, want)
+            mainHandler.post {
+                val cur = host ?: return@post
+                if (dockWanted != want || art == null) return@post
+                val view = org.smartiscan.systemui.KeyguardDockView(ctx, keyStyle.scale, want, art, keyStyle.boldFont)
+                cur.showDock(view)
+                view.updateTime(false)
+                view.updateBattery(batteryLevel, StyleCache.batteryStatus.value?.full == true, powerSave)
+                // A11 Utils.hideStatusBar while the display shows
+                KeyguardUi.pure.value = true
+            }
+        }
+    }
+
     // --- A11 pocket mode (-08, KeyguardViewManager proximity + PreventMistakenlyTouchHelper toast) --------
 
     private var sensors: android.hardware.SensorManager? = null
@@ -312,6 +352,9 @@ class SmartiscanKeyguardSection @Inject constructor(
         override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
             batteryLevel = level; batteryCharging = charging
             host?.widgetPage?.setBattery(level, charging, powerSave)
+            this@SmartiscanKeyguardSection.pluggedIn = pluggedIn
+            updateDock()
+            host?.dock?.updateBattery(level, StyleCache.batteryStatus.value?.full == true, powerSave)
         }
         override fun onPowerSaveChanged(isPowerSave: Boolean) {
             powerSave = isPowerSave
@@ -469,9 +512,13 @@ class SmartiscanKeyguardSection @Inject constructor(
                                 it.widgetPage.setBattery(batteryLevel, batteryCharging, powerSave)
                             }
                             hostStyle = style
+                            dockWanted = -1
+                            updateDock()
                         }
                         host?.let { v ->
                             s.text?.let(v.main::setText)
+                            // minute tick (A11 updateTime with the flip / roll animation)
+                            v.dock?.updateTime(true)
                             v.main.setLightWallpaper(s.lightWallpaper)
                             v.widgetPage.setLightWallpaper(s.lightWallpaper)
                             v.setCameraSplash(style.artwork["keyguard.camera.splash"]?.newDrawable(holder.resources))
@@ -508,6 +555,13 @@ class SmartiscanKeyguardSection @Inject constructor(
                 }
                 ctx.contentResolver.registerContentObserver(
                     android.provider.Settings.Secure.getUriFor(POCKET), false, pocketObserver)
+                val dockObserver = object : android.database.ContentObserver(mainHandler) {
+                    override fun onChange(selfChange: Boolean) { updateDock() }
+                }
+                ctx.contentResolver.registerContentObserver(
+                    android.provider.Settings.Secure.getUriFor(DOCK_CLOCK), false, dockObserver)
+                ctx.contentResolver.registerContentObserver(
+                    android.provider.Settings.Secure.getUriFor(DOCK_STYLE), false, dockObserver)
                 ctx.registerReceiver(chargeReceiver, android.content.IntentFilter().apply {
                     addAction(android.content.Intent.ACTION_POWER_CONNECTED)
                     addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
@@ -524,6 +578,9 @@ class SmartiscanKeyguardSection @Inject constructor(
                 }
                 try { kotlinx.coroutines.awaitCancellation() } finally {
                     ctx.contentResolver.unregisterContentObserver(pocketObserver)
+                    ctx.contentResolver.unregisterContentObserver(dockObserver)
+                    dockWanted = -1
+                    host?.hideDock()
                     ctx.unregisterReceiver(chargeReceiver)
                     mainHandler.removeCallbacks(chargeTick)
                     mainHandler.removeCallbacks(delayedChargeStop)
@@ -604,6 +661,10 @@ class SmartiscanKeyguardSection @Inject constructor(
 
     private companion object {
         /** A11 Settings.Global enable_torch_via_back_key / Settings.System keyguard_torch_via_back_key_counts. */
+        /** Dock clock page while charging (A11 showed it on the Smartisan wireless dock only). */
+        const val DOCK_CLOCK = "smartiscan_keyguard_charging_clock"
+        /** A11 Settings.Global clock_theme_style: 0 Flip, 1 Rolling, 2 LCD, 3 Rolling 2. */
+        const val DOCK_STYLE = "smartiscan_keyguard_clock_style"
         /** A11 Settings.Global keyguard_charging_anim: 0 default style, 1 moon. */
         const val CHARGE_STYLE = "smartiscan_keyguard_charging_anim"
         /** A11 Settings.Global prevent_locked_screen_wrong_touch_enable (DEFAULTS.md). */

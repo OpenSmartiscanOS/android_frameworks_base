@@ -220,7 +220,7 @@ class KeyguardHostLayout(
                 if (!secureSlide) callbacks.onSlideStart()
                 main.pressZoom(false)
                 widgetPage.onTouchUp()
-            } else if (abs(offX) > deadX && !main.rebootLocked) {
+            } else if (abs(offX) > deadX && !main.rebootLocked && dock == null) {
                 state = 6
                 horizontalDead = deadX
                 main.pressZoom(false)
@@ -255,7 +255,7 @@ class KeyguardHostLayout(
             val dt = ev.eventTime - downTime
             // A button below took the DOWN (its own click): not a tap on the wallpaper.
             if (selfDown && dt < 200 && abs(ev.x - downX) < px(25f) && abs(ev.y - downY) < px(25f) && page == Page.MAIN &&
-                    !main.rebootLocked) {
+                    !main.rebootLocked && dock == null) {
                 setPure(!pure, true)
             } else if (pure) {
                 setPure(false, true)
@@ -293,6 +293,7 @@ class KeyguardHostLayout(
     private fun moveSlide(offset: Float) {
         val t = -offset
         main.translationY = t
+        dock?.translationY = t
         widgetPage.translationY = t
         wallpaperLayer?.translationY = t
         blurLayer?.translationY = t
@@ -418,7 +419,7 @@ class KeyguardHostLayout(
         val p = mainRaw / w
         main.translationX = 0.6f * p * w
         main.alpha = if (abs(p) < 0.1f) 1f - 10f * abs(p) else 0f
-        main.visibility = if (main.alpha > 0f) VISIBLE else INVISIBLE
+        main.visibility = if (main.alpha > 0f && dock == null) VISIBLE else INVISIBLE
         val wRaw = -w - off
         val wp = wRaw / w
         if (abs(wp) > 0.9f) { widgetPage.alpha = 0f; widgetPage.translationX = wRaw }
@@ -475,6 +476,28 @@ class KeyguardHostLayout(
             })
             start()
         }
+    }
+
+    // --- A11 WirelessChargingDisplay (dock clock while charging) -------------------------------------------
+
+    /** The clock page that replaces the main page while charging (A11 keyguard_content GONE). */
+    var dock: KeyguardDockView? = null
+        private set
+
+    fun showDock(view: KeyguardDockView) {
+        dock?.let { removeView(it) }
+        dock = view
+        addView(view, indexOfChild(main) + 1, LayoutParams(-1, -1))
+        view.translationY = main.translationY
+        if (page != Page.MAIN) { pageOffset = 0f; page = Page.MAIN; applyPages() }
+        main.visibility = INVISIBLE
+    }
+
+    fun hideDock() {
+        val d = dock ?: return
+        removeView(d)
+        dock = null
+        applyPages()
     }
 
     // --- toast (A11 ToastKeyguard: shown inside the lockscreen, one at a time) -------------------------------
