@@ -9,6 +9,9 @@
 -allowaccessmodification
 
 # Process entrypoint
+# Smartiscan L1 hooks (HOOKS.md): called from frameworks/smartiscan smartiscan-service, outside this jar.
+-keep class com.android.server.smartiscan.** { *; }
+
 -keep class com.android.server.SystemServer {
   public static void main(java.lang.String[]);
 }

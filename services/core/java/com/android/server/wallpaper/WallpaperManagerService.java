@@ -3086,6 +3086,7 @@ public class WallpaperManagerService extends IWallpaperManager.Stub
             }
         }
 
+        final int smartiscanUid = Binder.getCallingUid();
         synchronized (mLock) {
             if (DEBUG) Slog.v(TAG, "setWallpaper which=0x" + Integer.toHexString(which));
             WallpaperData wallpaper;
@@ -3128,6 +3129,8 @@ public class WallpaperManagerService extends IWallpaperManager.Stub
                                 mWallpaperDisplayHelper.getDefaultDisplayCurrentOrientation();
                     }
                     wallpaper.allowBackup = allowBackup;
+                    wallpaper.smartiscanSetterPackage = callingPackage;
+                    wallpaper.smartiscanSetterUid = smartiscanUid;
                     wallpaper.mWallpaperDimAmount = getWallpaperDimAmount();
                     wallpaper.primaryColors = null;
                 }
@@ -3768,6 +3771,13 @@ public class WallpaperManagerService extends IWallpaperManager.Stub
     }
 
     private void notifyWallpaperChanged(WallpaperData wallpaper) {
+        // Smartiscan hook (HOOKS.md P1.4w): the image of a setWallpaper call is in place.
+        if (wallpaper.smartiscanSetterPackage != null) {
+            com.android.server.smartiscan.SmartiscanServerHooks.onStaticWallpaperSet(
+                    wallpaper.smartiscanSetterUid, wallpaper.smartiscanSetterPackage, wallpaper.mWhich,
+                    wallpaper.userId);
+            wallpaper.smartiscanSetterPackage = null;
+        }
         final Intent intent = new Intent(Intent.ACTION_WALLPAPER_CHANGED);
         intent.putExtra(WallpaperManager.EXTRA_FROM_FOREGROUND_APP, wallpaper.fromForegroundApp);
         intent.putExtra(WallpaperManager.EXTRA_WHICH_WALLPAPER_CHANGED, wallpaper.mWhich);

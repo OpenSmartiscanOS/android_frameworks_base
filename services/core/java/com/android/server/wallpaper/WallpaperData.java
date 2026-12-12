@@ -107,6 +107,10 @@ class WallpaperData {
      */
     public boolean fromForegroundApp;
 
+    /** Smartiscan hook (HOOKS.md P1.4w): who set the pending static image, reported once written. */
+    String smartiscanSetterPackage;
+    int smartiscanSetterUid;
+
     WallpaperManagerService.WallpaperConnection connection;
     long lastDiedTime;
     boolean wallpaperUpdating;
