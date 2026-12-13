@@ -367,6 +367,28 @@ public class TaskViewTransitions implements Transitions.TransitionHandler, TaskV
         });
     }
 
+    /** Smartiscan (keyguard pin, HOOKS.md): an existing task into the task view. */
+    /** Smartiscan keyguard pin: launch cookies of {@link #startTask} (existing tasks moved in). */
+    private final java.util.Set<IBinder> mSmartiscanMoveCookies =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    @Override
+    public void startTask(@NonNull TaskViewTaskController destination, int taskId,
+            @NonNull ActivityOptions options, @Nullable Rect launchBounds) {
+        prepareActivityOptions(options, launchBounds, destination);
+        // The task outlives the task view (it goes back to fullscreen when the view closes).
+        options.setRemoveWithTaskOrganizer(false);
+        // Its TO_FRONT change moves it into the view (as for bubbles with enableCreateAnyBubble).
+        mSmartiscanMoveCookies.add(options.getLaunchCookie());
+        mShellExecutor.execute(() -> {
+            final WindowContainerTransaction wct = new WindowContainerTransaction();
+            final ActivityManager.RunningTaskInfo info = mTaskOrganizer.getRunningTaskInfo(taskId);
+            if (info != null) wct.setHidden(info.token, false /* hidden */);
+            wct.startTask(taskId, options.toBundle());
+            startTaskView(wct, destination, options.getLaunchCookie());
+        });
+    }
+
     @Override
     public void startRootTask(@NonNull TaskViewTaskController destination,
             ActivityManager.RunningTaskInfo taskInfo, SurfaceControl leash,
@@ -428,6 +450,11 @@ public class TaskViewTransitions implements Transitions.TransitionHandler, TaskV
                 taskView.hashCode());
         final WindowContainerTransaction wct =
                 getExitBubbleTransaction(taskToken, taskView.getCaptionInsetsOwner());
+        // Smartiscan (keyguard pin, HOOKS.md): a task hidden by the view (surface gone) must not stay
+        // hidden once it is a normal fullscreen task again.
+        wct.setHidden(taskToken, false /* hidden */);
+        // ... and gets the full screen again (the bubble exit clears bounds only with enableCreateAnyBubble).
+        wct.setBounds(taskToken, new Rect());
         mShellExecutor.execute(() -> {
             mPending.add(new PendingTransition(TRANSIT_CHANGE, wct, taskView, null /* cookie */));
             startNextTransition();
@@ -688,7 +715,8 @@ public class TaskViewTransitions implements Transitions.TransitionHandler, TaskV
      * into TaskView (e.g task being moved into a bubble)
      */
     private boolean isTaskToTaskView(TransitionInfo.Change change, PendingTransition pending) {
-        return BubbleAnythingFlagHelper.enableCreateAnyBubble()
+        return (BubbleAnythingFlagHelper.enableCreateAnyBubble()
+                        || mSmartiscanMoveCookies.contains(pending.mLaunchCookie))
                 && change.getMode() == TRANSIT_TO_FRONT
                 && pending.mTaskView.getPendingInfo() != null
                 && pending.mTaskView.getPendingInfo().taskId == change.getTaskInfo().taskId;
@@ -972,7 +1000,8 @@ public class TaskViewTransitions implements Transitions.TransitionHandler, TaskV
                 } else {
                     tv = findTaskView(taskInfo);
                     if (tv == null && pending != null) {
-                        if (BubbleAnythingFlagHelper.enableCreateAnyBubble()
+                        if ((BubbleAnythingFlagHelper.enableCreateAnyBubble()
+                                        || mSmartiscanMoveCookies.contains(pending.mLaunchCookie))
                                 && chg.getMode() == TRANSIT_TO_FRONT
                                 && pending.mTaskView.getPendingInfo() != null
                                 && pending.mTaskView.getPendingInfo().taskId == taskInfo.taskId) {

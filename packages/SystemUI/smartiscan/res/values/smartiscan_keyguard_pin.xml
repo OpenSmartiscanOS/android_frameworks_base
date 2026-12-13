@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.4 stage 6: A11 KeyguardSmartisan pinned_hint_opening / pinned_hint_show_here (pin-to-lockscreen loading view). -->
+<resources>
+    <string name="smartiscan_kg_pin_hint_opening">Opening app</string>
+    <string name="smartiscan_kg_pin_hint_show_here">Background apps will be displayed here</string>
+</resources>

@@ -95,6 +95,15 @@ public interface TaskViewController {
      * @param leash       the {@link android.content.pm.ShortcutInfo.Surface} of the root task
      * @param wct         The Window container work that should happen as part of this set up.
      */
+    /**
+     * Smartiscan (keyguard pin, HOOKS.md): moves an existing task into a TaskView, through
+     * {@link WindowContainerTransaction#startTask} (startActivityFromRecents keeps the task).
+     */
+    default void startTask(@NonNull TaskViewTaskController destination, int taskId,
+            @NonNull ActivityOptions options, @Nullable Rect launchBounds) {
+        throw new UnsupportedOperationException("startTask");
+    }
+
     void startRootTask(@NonNull TaskViewTaskController destination,
             ActivityManager.RunningTaskInfo taskInfo, SurfaceControl leash,
             @Nullable WindowContainerTransaction wct);

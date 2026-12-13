@@ -101,6 +101,12 @@ public interface NotificationShadeWindowController extends RemoteInputController
     /** Sets the state of whether the user activities are forced or not. */
     default void setForceUserActivity(boolean forceUserActivity) {}
 
+    /**
+     * Smartiscan keyguard pin (HOOKS.md): while a pinned app is open on the lockscreen, the
+     * lockscreen display timeout is not used (A11 KeyguardViewManager.getTimeOut returns -1).
+     */
+    default void setSmartiscanKeepAwake(boolean keepAwake) {}
+
     /** Sets the state of whether an activity is launching or not. */
     default void setLaunchingActivity(boolean launching) {}
 

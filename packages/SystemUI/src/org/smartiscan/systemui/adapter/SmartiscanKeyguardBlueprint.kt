@@ -90,6 +90,7 @@ class SmartiscanKeyguardSection @Inject constructor(
     private val flashlightController: com.android.systemui.statusbar.policy.FlashlightController,
     private val batteryController: com.android.systemui.statusbar.policy.BatteryController,
     private val activityStarter: com.android.systemui.plugins.ActivityStarter,
+    private val pin: SmartiscanKeyguardPin,
     @Application private val scope: CoroutineScope,
 ) : KeyguardSection() {
     /** Stage 4 widget page: torch (FlashlightController), app launch and the lockscreen toast. */
@@ -113,6 +114,9 @@ class SmartiscanKeyguardSection @Inject constructor(
     private var batteryLevel = 100
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var torchDialog: android.app.Dialog? = null
+    /** The keyguard transition ends on the A11 main page (the pin indicator shows there). */
+    private var pinOnLockscreen = false
+    private var pinBlur: android.animation.ValueAnimator? = null
 
     /**
      * A11 KeyguardViewManager.handleBackKeyDown / mPendingLongBackRun (-07): Back held on the lockscreen for
@@ -487,6 +491,12 @@ class SmartiscanKeyguardSection @Inject constructor(
         }
         wallpaperView = wallpaper
         blurView = blur
+        // A11 pinned_anim_window (type 2009): the pinned task card (-12), above the lockscreen layers.
+        SmartiscanKeyguardPin.PinLayer(ctx).apply { visibility = View.GONE; clipChildren = false }.also {
+            window.addView(it, ViewGroup.LayoutParams(-1, -1))
+            layers = layers + it
+            pin.attach(it)
+        }
         // A11 charging animation window (type 2020 over everything): the top layer of the shade window.
         chargeLayer = FrameLayout(ctx).apply { visibility = View.GONE }.also {
             window.addView(it, ViewGroup.LayoutParams(-1, -1))
@@ -562,6 +572,10 @@ class SmartiscanKeyguardSection @Inject constructor(
                     if (step.transitionState == TransitionState.STARTED && to == KeyguardState.LOCKSCREEN) {
                         host?.reset()
                     }
+                    // A11 PinRootView lives on the main page: shown with the lockscreen, not over the unlock page.
+                    pinOnLockscreen = to == KeyguardState.LOCKSCREEN
+                    pin.setKeyguardShown(pinOnLockscreen && !SmartiscanKeyguardTouch.bouncer && style != null,
+                        unlocked = to == KeyguardState.GONE)
                     holder.visibility = if (hiddenByState) View.INVISIBLE else View.VISIBLE
                     updatePocket()
                     // The camera curtain stays until the camera occludes the keyguard (or it is gone).
@@ -607,6 +621,7 @@ class SmartiscanKeyguardSection @Inject constructor(
                 try { kotlinx.coroutines.awaitCancellation() } finally {
                     ctx.contentResolver.unregisterContentObserver(pocketObserver)
                     ctx.contentResolver.unregisterContentObserver(dockObserver)
+                    pin.setKeyguardShown(false)
                     dockWanted = -1
                     host?.hideDock()
                     ctx.unregisterReceiver(chargeReceiver)
@@ -616,6 +631,36 @@ class SmartiscanKeyguardSection @Inject constructor(
                     if (pocketRegistered) { sensors?.unregisterListener(pocketListener); pocketRegistered = false }
                     setPocket(false)
                     SmartiscanKeyguardTouch.pocketToast = null
+                }
+            }
+            launch {
+                // A11 KeyguardHostView PinnedStateCallback: selector / card hide the time block and buttons,
+                // the card blurs the wallpaper (200 ms, 500 ms from the selector), back to the indicator shows them.
+                pin.stateListener = { from, to ->
+                    val h = host
+                    when (to) {
+                        org.smartiscan.systemui.KeyguardPinView.STATE_SELECTOR,
+                        org.smartiscan.systemui.KeyguardPinView.STATE_CARD -> h?.main?.hideTime(false)
+                        else -> h?.main?.showTime(true)
+                    }
+                    val toCard = to == org.smartiscan.systemui.KeyguardPinView.STATE_CARD
+                    val fromCard = from == org.smartiscan.systemui.KeyguardPinView.STATE_CARD
+                    if (toCard || fromCard) {
+                        pinBlur?.cancel()
+                        val b = blurView
+                        if (b != null) {
+                            b.visibility = View.VISIBLE
+                            pinBlur = android.animation.ValueAnimator.ofFloat(if (toCard) 0f else 1f, if (toCard) 1f else 0f).apply {
+                                duration = if (toCard && from == org.smartiscan.systemui.KeyguardPinView.STATE_SELECTOR) 500 else 200
+                                addUpdateListener { b.setProgress(it.animatedValue as Float) }
+                                start()
+                            }
+                        }
+                    }
+                }
+                try { kotlinx.coroutines.awaitCancellation() } finally {
+                    pin.stateListener = null
+                    pinBlur?.cancel()
                 }
             }
             launch {
@@ -640,6 +685,7 @@ class SmartiscanKeyguardSection @Inject constructor(
                     host?.context?.let(::maybeChangeWallpaper)
                     if (!awake) { fingerprintFailures = 0; charge?.stop(true) }
                     if (!awake) host?.reset() else updateRebootTip()
+                    if (!awake) pin.onScreenOff() else pin.onScreenOn()
                     host?.main?.setBreathing(awake)
                     SmartiscanKeyguardTouch.awake = awake
                     updatePocket()
@@ -648,6 +694,7 @@ class SmartiscanKeyguardSection @Inject constructor(
             launch {
                 bouncerInteractor.isShowing.collect { showing ->
                     SmartiscanKeyguardTouch.bouncer = showing
+                    pin.setKeyguardShown(pinOnLockscreen && !showing && hostStyle != null)
                     // Bouncer hidden (cancel, back): the lockscreen returns to its main page.
                     if (!showing) { blurView?.setProgress(0f); host?.main?.setShowTimeProgress(0f) }
                 }
@@ -673,6 +720,7 @@ class SmartiscanKeyguardSection @Inject constructor(
         job = null
         preDraw?.let { constraintLayout.viewTreeObserver.removeOnPreDrawListener(it) }
         preDraw = null
+        pin.detach()
         layers.forEach { (it.parent as? ViewGroup)?.removeView(it) }
         chargeLayer = null
         charge = null

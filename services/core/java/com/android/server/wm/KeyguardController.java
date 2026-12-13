@@ -63,6 +63,7 @@ import android.view.WindowManager;
 import com.android.internal.policy.IKeyguardDismissCallback;
 import com.android.server.inputmethod.InputMethodManagerInternal;
 import com.android.server.policy.WindowManagerPolicy;
+import com.android.server.smartiscan.SmartiscanServerHooks;
 import com.android.window.flags.Flags;
 
 import java.io.PrintWriter;
@@ -108,6 +109,31 @@ class KeyguardController {
     void setWindowManager(WindowManagerService windowManager) {
         mWindowManager = windowManager;
         mRootWindowContainer = mService.mRootWindowContainer;
+        // Smartiscan keyguard pin hook (HOOKS.md): the shell changed which task may show over the keyguard.
+        SmartiscanServerHooks.setKeyguardOverlapUpdater(() -> mService.mH.post(() -> {
+            synchronized (mService.mGlobalLock) {
+                updateKeyguardSleepToken();
+                mRootWindowContainer.ensureActivitiesVisible();
+                mRootWindowContainer.resumeFocusedTasksTopActivities();
+            }
+        }));
+    }
+
+    /** Smartiscan keyguard pin hook: the pinned task shown in the lockscreen card (HOOKS.md). */
+    private static boolean isSmartiscanOverlap(ActivityRecord r) {
+        if (r == null || r.getDisplayId() != DEFAULT_DISPLAY) return false;
+        final Task task = r.getTask();
+        if (task == null) return false;
+        final Task root = task.getRootTask();
+        final Task r0 = root != null ? root : task;
+        return SmartiscanServerHooks.canShowOverKeyguard(task.mTaskId, r0.mTaskId, r.getUid(),
+                r0.getWindowingMode());
+    }
+
+    private static boolean isSmartiscanOverlap(Task rootTask) {
+        if (rootTask == null || !SmartiscanServerHooks.isKeyguardOverlapActive()) return false;
+        final ActivityRecord top = rootTask.getTopNonFinishingActivity();
+        return top != null && isSmartiscanOverlap(top);
     }
 
     boolean isAodShowing(int displayId) {
@@ -437,6 +463,12 @@ class KeyguardController {
             return true;
         }
 
+        // Smartiscan keyguard pin hook: the pinned task stays visible over the keyguard (not with AOD).
+        if (SmartiscanServerHooks.isKeyguardOverlapActive()
+                && !isAodShowing(r.mDisplayContent.getDisplayId()) && isSmartiscanOverlap(r)) {
+            return true;
+        }
+
         if (isKeyguardOrAodShowing(r.mDisplayContent.getDisplayId())) {
             // If keyguard is showing, nothing is visible, except if we are able to dismiss Keyguard
             // right away and AOD isn't visible.
@@ -602,7 +634,10 @@ class KeyguardController {
     }
 
     private void updateKeyguardSleepToken(DisplayContent display) {
-        if (isKeyguardUnoccludedOrAodShowing(display.mDisplayId)) {
+        // Smartiscan keyguard pin hook: no keyguard sleep token while the pinned task shows (not with AOD).
+        final boolean smartiscanOverlap = display.mDisplayId == DEFAULT_DISPLAY
+                && SmartiscanServerHooks.isKeyguardOverlapActive() && !isAodShowing(display.mDisplayId);
+        if (isKeyguardUnoccludedOrAodShowing(display.mDisplayId) && !smartiscanOverlap) {
             display.addSleepToken(KEYGUARD_SLEEP_TOKEN_TAG);
         } else if (display.hasSleepToken(KEYGUARD_SLEEP_TOKEN_TAG)) {
             display.removeSleepToken(KEYGUARD_SLEEP_TOKEN_TAG);
@@ -853,7 +888,8 @@ class KeyguardController {
         @Nullable
         private Task getRootTaskForControllingOccluding(DisplayContent display) {
             return display.getRootTask(task ->
-                    task != null && task.isFocusableAndVisible() && !task.inPinnedWindowingMode());
+                    task != null && task.isFocusableAndVisible() && !task.inPinnedWindowingMode()
+                            && !isSmartiscanOverlap(task));
         }
 
         void dumpStatus(PrintWriter pw, String prefix) {

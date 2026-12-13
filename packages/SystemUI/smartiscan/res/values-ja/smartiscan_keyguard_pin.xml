@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smartiscan_kg_pin_hint_opening">アプリを開いています</string>
+    <string name="smartiscan_kg_pin_hint_show_here">実行中のアプリはここに表示されます</string>
+</resources>

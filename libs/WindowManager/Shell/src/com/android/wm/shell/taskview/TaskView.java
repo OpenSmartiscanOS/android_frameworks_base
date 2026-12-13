@@ -167,6 +167,14 @@ public class TaskView extends SurfaceView implements SurfaceHolder.Callback,
     }
 
     /**
+     * Smartiscan (keyguard pin, HOOKS.md): moves the existing task {@code taskId} into this view.
+     */
+    public void startTask(int taskId, @NonNull ActivityOptions options,
+            @Nullable Rect launchBounds) {
+        mTaskViewController.startTask(mTaskViewTaskController, taskId, options, launchBounds);
+    }
+
+    /**
      * Moves the current task in taskview out of the view and back to fullscreen.
      */
     public void moveToFullscreen() {
@@ -190,8 +198,25 @@ public class TaskView extends SurfaceView implements SurfaceHolder.Callback,
 
     @Override
     public Rect getCurrentBoundsOnScreen() {
+        if (mSmartiscanTaskBounds != null) {
+            mTmpRect.set(mSmartiscanTaskBounds);
+            return mTmpRect;
+        }
         getBoundsOnScreen(mTmpRect);
         return mTmpRect;
+    }
+
+    /** Smartiscan keyguard pin (HOOKS.md): task bounds independent of the view, see setSmartiscanTaskBounds. */
+    private Rect mSmartiscanTaskBounds;
+
+    /**
+     * Smartiscan keyguard pin (HOOKS.md, A11 ActivityStackView launchBound / viewBound): the task keeps
+     * {@code bounds} (the full screen) while this view, scaled with its own scaleX/scaleY, shows it smaller.
+     * Null returns to the native behaviour (task bounds = view bounds on screen).
+     */
+    public void setSmartiscanTaskBounds(@Nullable Rect bounds) {
+        mSmartiscanTaskBounds = bounds != null ? new Rect(bounds) : null;
+        onLocationChanged();
     }
 
     @Override
@@ -327,6 +352,11 @@ public class TaskView extends SurfaceView implements SurfaceHolder.Callback,
         getLocationInWindow(mTmpLocation);
         mTmpRect.set(mTmpLocation[0], mTmpLocation[1],
                 mTmpLocation[0] + getWidth(), mTmpLocation[1] + getHeight());
+        if (mSmartiscanTaskBounds != null) {
+            // Scaled view (pivot 0,0): only the drawn area takes the touches away from the window.
+            mTmpRect.right = mTmpLocation[0] + Math.round(getWidth() * getScaleX());
+            mTmpRect.bottom = mTmpLocation[1] + Math.round(getHeight() * getScaleY());
+        }
         if (mCaptionInsets != null) {
             mTmpRect.inset(mCaptionInsets);
             getBoundsOnScreen(mBoundsOnScreen);

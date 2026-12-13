@@ -119,6 +119,8 @@ public class NotificationShadeWindowControllerImpl implements NotificationShadeW
     private final LayoutParams mShadeWindowLayoutParams;
     private final LayoutParams mLpChanged;
     private final long mLockScreenDisplayTimeout;
+    /** Smartiscan keyguard pin: a pinned app is open on the lockscreen. */
+    private boolean mSmartiscanKeepAwake;
     private final float mKeyguardPreferredRefreshRate; // takes precedence over max
     private final float mKeyguardMaxRefreshRate;
     private final KeyguardViewMediator mKeyguardViewMediator;
@@ -599,7 +601,7 @@ public class NotificationShadeWindowControllerImpl implements NotificationShadeW
             } else if (communalVisible) {
                 timeout = CommunalInteractor.AWAKE_INTERVAL_MS;
             } else if (keyguardShowing) {
-                timeout = mLockScreenDisplayTimeout;
+                timeout = mSmartiscanKeepAwake ? -1 : mLockScreenDisplayTimeout;
             }
         }
         mLpChanged.userActivityTimeout = timeout;
@@ -849,6 +851,13 @@ public class NotificationShadeWindowControllerImpl implements NotificationShadeW
     @VisibleForTesting
     void onIsOnOrGoingToDreamChanged(Boolean isOnOrGoingToDream) {
         mCurrentState.isOnOrGoingToDream = isOnOrGoingToDream;
+        apply(mCurrentState);
+    }
+
+    @Override
+    public void setSmartiscanKeepAwake(boolean keepAwake) {
+        if (mSmartiscanKeepAwake == keepAwake) return;
+        mSmartiscanKeepAwake = keepAwake;
         apply(mCurrentState);
     }
 

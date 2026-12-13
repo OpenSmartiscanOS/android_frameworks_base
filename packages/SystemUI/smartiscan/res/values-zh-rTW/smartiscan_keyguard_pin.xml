@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smartiscan_kg_pin_hint_opening">正在打開應用程式</string>
+    <string name="smartiscan_kg_pin_hint_show_here">打開的應用程式將在這裡顯示</string>
+</resources>
