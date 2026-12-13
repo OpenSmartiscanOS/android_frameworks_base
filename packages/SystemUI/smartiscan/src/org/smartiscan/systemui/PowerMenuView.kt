@@ -21,7 +21,6 @@ import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -127,8 +126,8 @@ class PowerMenuView(
      * Shows the menu: black background, [screenshot] (current orientation, null = black), enter animation (screenshot
      * to 0.93, mask 0.6 to 0.85, 450 ms; panel slides up). [rotation] is Surface.ROTATION_*; the view closes without
      * animation when the screen orientation changes afterwards (spec 3.2). [advancedTargets] empty = no submenu (A11).
-     * The enter animation starts at the first layout; the long press haptic of A11 (always, ignoring the touch
-     * feedback setting) fires then. Call once, after the view is added to the window.
+     * The enter animation starts at the first layout (no haptic: the system one at the long press is the only one).
+     * Call once, after the view is added to the window.
      */
     fun show(screenshot: Bitmap?, rotation: Int, advancedTargets: List<RebootTarget>) {
         if (shown || closed) return
@@ -413,10 +412,8 @@ class PowerMenuView(
         panel.visibility = VISIBLE
         panel.translationY = panel.height.toFloat()
         panel.alpha = 0f
-        performHapticFeedback(
-            HapticFeedbackConstants.LONG_PRESS,
-            HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING or HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
-        )
+        // No haptic here: PhoneWindowManager already vibrates at the 1.5 s long press (A11 vibrated once, when the menu
+        // appeared at 2.0 s); one vibration only (user 2026-12-13).
         useLayer(true)
         val set = AnimatorSet()
         set.playTogether(
