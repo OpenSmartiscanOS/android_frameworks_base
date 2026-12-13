@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.5 A11 volume panel strings (SmartisanSystemUI volume_panel_*, mute_time_length); spec docs/rebuild/volume-p15-spec.md section 7. -->
+<resources>
+    <string name="smartiscan_vol_stream_music">媒体</string>
+    <string name="smartiscan_vol_stream_ring">铃声</string>
+    <string name="smartiscan_vol_stream_voice_call">通话</string>
+    <string name="smartiscan_vol_stream_brightness">亮度</string>
+    <string name="smartiscan_vol_mute_text_active">一直静音</string>
+    <string name="smartiscan_vol_mute_text_close">取消静音</string>
+    <string name="smartiscan_vol_show_tts">音量面板已显示</string>
+    <string name="smartiscan_vol_dismiss_tts">音量面板已隐藏</string>
+    <string name="smartiscan_vol_mute_enabled_tts">静音已开启</string>
+    <string name="smartiscan_vol_mute_disabled_tts">静音已关闭</string>
+    <string name="smartiscan_vol_cd_expand">展开音量面板</string>
+    <string name="smartiscan_vol_cd_collapse">收起音量面板</string>
+    <string name="smartiscan_vol_cd_mute">静音</string>
+    <string-array name="smartiscan_vol_mute_time_length">
+        <item>15 分钟</item>
+        <item>30 分钟</item>
+        <item>45 分钟</item>
+        <item>1 小时</item>
+        <item>1.5 小时</item>
+        <item>2 小时</item>
+        <item>3 小时</item>
+        <item>4 小时</item>
+        <item>5 小时</item>
+        <item>6 小时</item>
+        <item>7 小时</item>
+        <item>8 小时</item>
+    </string-array>
+</resources>

@@ -129,6 +129,39 @@ public interface VolumeModule {
             VibratorHelper vibratorHelper,
             MSDLPlayer msdlPlayer,
             SystemClock systemClock,
+            VolumeDialogInteractor interactor,
+            Lazy<org.smartiscan.systemui.adapter.SmartiscanVolumeDialog> smartiscanVolumeDialog,
+            Lazy<org.smartiscan.systemui.adapter.SmartiscanSystemMute> smartiscanSystemMute) {
+        // Smartiscan P1.5: the A11 volume panel while Settings.Secure smartiscan_volume_panel is 1 (default);
+        // 0 = the native dialog below, created only when needed.
+        return new org.smartiscan.systemui.adapter.SmartiscanVolumeSwitch(context,
+                () -> provideNativeVolumeDialog(volumeDialogProvider, context, volumeDialogController,
+                        accessibilityManagerWrapper, deviceProvisionedController, configurationController,
+                        mediaOutputDialogManager, interactionJankMonitor, volumePanelNavigationInteractor,
+                        volumeNavigator, csdFactory, devicePostureController, volumePanelFlag, dumpManager,
+                        secureSettings, vibratorHelper, msdlPlayer, systemClock, interactor),
+                smartiscanVolumeDialog, smartiscanSystemMute);
+    }
+
+    private static VolumeDialog provideNativeVolumeDialog(
+            Lazy<VolumeDialogPlugin> volumeDialogProvider,
+            Context context,
+            VolumeDialogController volumeDialogController,
+            AccessibilityManagerWrapper accessibilityManagerWrapper,
+            DeviceProvisionedController deviceProvisionedController,
+            ConfigurationController configurationController,
+            MediaOutputDialogManager mediaOutputDialogManager,
+            InteractionJankMonitor interactionJankMonitor,
+            VolumePanelNavigationInteractor volumePanelNavigationInteractor,
+            VolumeNavigator volumeNavigator,
+            CsdWarningDialog.Factory csdFactory,
+            DevicePostureController devicePostureController,
+            VolumePanelFlag volumePanelFlag,
+            DumpManager dumpManager,
+            Lazy<SecureSettings> secureSettings,
+            VibratorHelper vibratorHelper,
+            MSDLPlayer msdlPlayer,
+            SystemClock systemClock,
             VolumeDialogInteractor interactor) {
         if (Flags.volumeRedesign()) {
             return volumeDialogProvider.get();

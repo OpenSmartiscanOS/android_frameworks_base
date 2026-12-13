@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.5 A11 volume panel strings (SmartisanSystemUI volume_panel_*, mute_time_length); spec docs/rebuild/volume-p15-spec.md section 7. -->
+<resources>
+    <string name="smartiscan_vol_stream_music">メディア</string>
+    <string name="smartiscan_vol_stream_ring">着信音</string>
+    <string name="smartiscan_vol_stream_voice_call">通話</string>
+    <string name="smartiscan_vol_stream_brightness">輝度</string>
+    <string name="smartiscan_vol_mute_text_active">継続ミュート</string>
+    <string name="smartiscan_vol_mute_text_close">ミュートを解除</string>
+    <string-array name="smartiscan_vol_mute_time_length">
+        <item>15 分</item>
+        <item>30 分</item>
+        <item>45 分</item>
+        <item>1 時間</item>
+        <item>1.5 時間</item>
+        <item>2 時間</item>
+        <item>3 時間</item>
+        <item>4 時間</item>
+        <item>5 時間</item>
+        <item>6 時間</item>
+        <item>7 時間</item>
+        <item>8 時間</item>
+    </string-array>
+</resources>
