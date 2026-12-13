@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.5 A11 power menu and shutdown verification strings (framework-smartisanos-res smartisan_power_menu_*, SmartisanSystemUI shutdown_*); spec docs/rebuild/powermenu-p15-spec.md section 8. The reboot submenu entries are the Lineage advanced reboot (user decision 2026-12-13). -->
+<resources>
+    <string name="smartiscan_power_menu_title">選択してください</string>
+    <string name="smartiscan_power_off">電源を切る</string>
+    <string name="smartiscan_power_reboot">再起動</string>
+    <string name="smartiscan_power_cancel">キャンセル</string>
+    <string name="smartiscan_power_reboot_menu_title">再起動オプション</string>
+    <string name="smartiscan_power_reboot_recovery">リカバリで再起動</string>
+    <string name="smartiscan_power_reboot_bootloader">ブートローダーで再起動</string>
+    <string name="smartiscan_power_reboot_fastbootd">Fastbootdで再起動</string>
+    <string name="smartiscan_power_verify_enter_password">パスワードを入力</string>
+    <string name="smartiscan_power_verify_draw_pattern">パターンを入力</string>
+    <string name="smartiscan_power_verify_wrong_password">パスワードが正しくありません</string>
+    <string name="smartiscan_power_verify_wrong_pattern">パターンが正しくありません</string>
+    <string name="smartiscan_power_verify_password_title">パスワード</string>
+    <string name="smartiscan_power_verify_cancel">キャンセル</string>
+    <string name="smartiscan_power_verify_confirm">確認</string>
+    <plurals name="smartiscan_power_try_later">
+        <item quantity="other">%d 秒後にやり直してください。</item>
+    </plurals>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.5 A11 power menu and shutdown verification strings (framework-smartisanos-res smartisan_power_menu_*, SmartisanSystemUI shutdown_*); spec docs/rebuild/powermenu-p15-spec.md section 8. The reboot submenu entries are the Lineage advanced reboot (user decision 2026-12-13). -->
+<resources>
+    <string name="smartiscan_power_menu_title">Choose an Action</string>
+    <string name="smartiscan_power_off">Power Off</string>
+    <string name="smartiscan_power_reboot">Reboot</string>
+    <string name="smartiscan_power_cancel">Cancel</string>
+    <string name="smartiscan_power_reboot_menu_title">Reboot options</string>
+    <string name="smartiscan_power_reboot_recovery">Reboot to recovery</string>
+    <string name="smartiscan_power_reboot_bootloader">Reboot to bootloader</string>
+    <string name="smartiscan_power_reboot_fastbootd">Reboot to fastbootd</string>
+    <string name="smartiscan_power_verify_enter_password">Enter Password</string>
+    <string name="smartiscan_power_verify_draw_pattern">Draw Pattern</string>
+    <string name="smartiscan_power_verify_wrong_password">Wrong Password</string>
+    <string name="smartiscan_power_verify_wrong_pattern">Wrong Pattern</string>
+    <string name="smartiscan_power_verify_password_title">Password</string>
+    <string name="smartiscan_power_verify_cancel">Cancel</string>
+    <string name="smartiscan_power_verify_confirm">OK</string>
+    <plurals name="smartiscan_power_try_later">
+        <item quantity="one">Retry in %d second</item>
+        <item quantity="other">Retry in %d seconds</item>
+    </plurals>
+</resources>

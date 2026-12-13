@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.5 A11 power menu and shutdown verification strings (framework-smartisanos-res smartisan_power_menu_*, SmartisanSystemUI shutdown_*); spec docs/rebuild/powermenu-p15-spec.md section 8. The reboot submenu entries are the Lineage advanced reboot (user decision 2026-12-13). -->
+<resources>
+    <string name="smartiscan_power_menu_title">선택하세요.</string>
+    <string name="smartiscan_power_off">종료</string>
+    <string name="smartiscan_power_reboot">다시 부팅</string>
+    <string name="smartiscan_power_cancel">취소</string>
+    <string name="smartiscan_power_reboot_menu_title">재부팅 옵션</string>
+    <string name="smartiscan_power_reboot_recovery">복구 모드로 재부팅</string>
+    <string name="smartiscan_power_reboot_bootloader">부트로더로 재부팅</string>
+    <string name="smartiscan_power_reboot_fastbootd">Fastbootd로 재부팅</string>
+    <string name="smartiscan_power_verify_enter_password">비밀번호 입력</string>
+    <string name="smartiscan_power_verify_draw_pattern">패턴 그리기</string>
+    <string name="smartiscan_power_verify_wrong_password">잘못된 비밀번호</string>
+    <string name="smartiscan_power_verify_wrong_pattern">잘못된 패턴</string>
+    <string name="smartiscan_power_verify_password_title">비밀번호</string>
+    <string name="smartiscan_power_verify_cancel">취소</string>
+    <string name="smartiscan_power_verify_confirm">확인</string>
+    <plurals name="smartiscan_power_try_later">
+        <item quantity="other">%d 초 후에 다시 시도하세요.</item>
+    </plurals>
+</resources>

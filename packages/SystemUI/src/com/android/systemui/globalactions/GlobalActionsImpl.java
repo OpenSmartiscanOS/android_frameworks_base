@@ -26,6 +26,8 @@ import com.android.systemui.statusbar.policy.KeyguardStateController;
 
 import javax.inject.Inject;
 
+import org.smartiscan.systemui.adapter.SmartiscanPowerMenu;
+
 public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks {
 
     private final Context mContext;
@@ -36,6 +38,7 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks 
     private boolean mDisabled;
     private ShutdownUi mShutdownUi;
     private ShadeController mShadeController;
+    private final SmartiscanPowerMenu mSmartiscanPowerMenu;
 
     @Inject
     public GlobalActionsImpl(Context context, CommandQueue commandQueue,
@@ -43,7 +46,8 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks 
             KeyguardStateController keyguardStateController,
             DeviceProvisionedController deviceProvisionedController,
             ShadeController shadeController,
-            ShutdownUi shutdownUi) {
+            ShutdownUi shutdownUi,
+            SmartiscanPowerMenu smartiscanPowerMenu) {
         mContext = context;
         mGlobalActionsDialog = globalActionsDialog;
         mKeyguardStateController = keyguardStateController;
@@ -52,6 +56,7 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks 
         mCommandQueue.addCallback(this);
         mShutdownUi = shutdownUi;
         mShadeController = shadeController;
+        mSmartiscanPowerMenu = smartiscanPowerMenu;
     }
 
     @Override
@@ -63,6 +68,11 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks 
     @Override
     public void showGlobalActions(GlobalActionsManager manager) {
         if (mDisabled) return;
+        // Smartiscan P1.5: A11 power menu (Settings.Secure smartiscan_power_menu, 0 = native).
+        if (mSmartiscanPowerMenu.shouldHandle()) {
+            mSmartiscanPowerMenu.show(manager);
+            return;
+        }
         mGlobalActionsDialog.showOrHideDialog(mKeyguardStateController.isShowing(),
                 mDeviceProvisionedController.isDeviceProvisioned(), null /* view */,
                 mContext.getDisplayId());
@@ -81,6 +91,7 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks 
         mDisabled = disabled;
         if (disabled) {
             mGlobalActionsDialog.dismissDialog();
+            mSmartiscanPowerMenu.dismissNow();
         }
     }
 }

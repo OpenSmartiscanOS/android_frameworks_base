@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1.5 A11 power menu and shutdown verification strings (framework-smartisanos-res smartisan_power_menu_*, SmartisanSystemUI shutdown_*); spec docs/rebuild/powermenu-p15-spec.md section 8. The reboot submenu entries are the Lineage advanced reboot (user decision 2026-12-13). -->
+<resources>
+    <string name="smartiscan_power_menu_title">手機電源鍵選項</string>
+    <string name="smartiscan_power_off">關機</string>
+    <string name="smartiscan_power_reboot">重啟</string>
+    <string name="smartiscan_power_cancel">取消</string>
+    <string name="smartiscan_power_reboot_menu_title">重啟選項</string>
+    <string name="smartiscan_power_reboot_recovery">重啟到 Recovery</string>
+    <string name="smartiscan_power_reboot_bootloader">重啟到 Bootloader</string>
+    <string name="smartiscan_power_reboot_fastbootd">重啟到 Fastbootd</string>
+    <string name="smartiscan_power_verify_enter_password">輸入密碼</string>
+    <string name="smartiscan_power_verify_draw_pattern">繪製圖案</string>
+    <string name="smartiscan_power_verify_wrong_password">密碼錯誤</string>
+    <string name="smartiscan_power_verify_wrong_pattern">圖案錯誤</string>
+    <string name="smartiscan_power_verify_password_title">密碼</string>
+    <string name="smartiscan_power_verify_cancel">取消</string>
+    <string name="smartiscan_power_verify_confirm">確認</string>
+    <plurals name="smartiscan_power_try_later">
+        <item quantity="other">%d 秒後重試</item>
+    </plurals>
+</resources>
