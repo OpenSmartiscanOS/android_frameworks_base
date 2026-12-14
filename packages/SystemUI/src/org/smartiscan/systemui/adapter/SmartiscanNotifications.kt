@@ -43,6 +43,9 @@ object SmartiscanNotifications {
         val style = cache.notification ?: return null
         if (!cache.enabled || minimized) return null
         val n = sbn.notification
+        if (sbn.packageName == SmartiscanCallBanner.DIALER && n.isStyle(Notification.CallStyle::class.java)) {
+            return callViews(sbn, systemUi, style)
+        }
         if (!isStandard(n, builder)) return null
         val e = n.extras
         val title = e.getCharSequence(Notification.EXTRA_TITLE_BIG) ?: e.getCharSequence(Notification.EXTRA_TITLE)
@@ -58,6 +61,20 @@ object SmartiscanNotifications {
         val contracted = base(systemUi, style, n, title, text, icon)
         val big = expanded(systemUi, style, n, title, text, icon)
         return Views(contracted, big, big ?: base(systemUi, style, n, title, text, icon))
+    }
+
+    /**
+     * The dialer's call notifications as A11 cards (spec dialer-p21-spec-b-incall.md 3.4): name, Incoming call /
+     * Current call with the call timer, the small call icon; the CallStyle buttons are not drawn (A11 has none,
+     * the incoming call buttons are on the banner [SmartiscanCallBanner]). Always the collapsed card.
+     */
+    private fun callViews(sbn: StatusBarNotification, systemUi: Context, style: NotificationStyle): Views? {
+        val n = sbn.notification
+        val e = n.extras
+        val person = e.getParcelable(Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)
+        val title = person?.name ?: e.getCharSequence(Notification.EXTRA_TITLE) ?: return null
+        val v = base(systemUi, style, n, title, e.getCharSequence(Notification.EXTRA_TEXT), iconBitmap(sbn, systemUi, style))
+        return Views(v, null, v)
     }
 
     private fun isStandard(n: Notification, builder: Notification.Builder): Boolean {
@@ -230,6 +247,10 @@ object SmartiscanNotifications {
         v.setTextViewTextSize(R.id.smartiscan_notification_title, TypedValue.COMPLEX_UNIT_PX, 33.75f * s.scale)
         // the time follows the title; the title gives way (A11 header_line marginEnd 38dp)
         v.setInt(R.id.smartiscan_notification_title, "setMaxWidth", px(s, 1020f - 150f - 30f - 220f))
+        // an updated notification is reapplied to the old views: the unused time views must be hidden explicitly
+        v.setViewVisibility(R.id.smartiscan_notification_time_divider, View.GONE)
+        v.setViewVisibility(R.id.smartiscan_notification_time, View.GONE)
+        v.setViewVisibility(R.id.smartiscan_notification_chronometer, View.GONE)
         val chrono = n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         val showWhen = n.`when` != 0L && n.extras.getBoolean(Notification.EXTRA_SHOW_WHEN, true)
         if (!showWhen && !chrono) return

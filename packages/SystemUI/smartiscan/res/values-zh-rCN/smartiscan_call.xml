@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smartiscan_call_type_phone">电话</string>
+    <string name="smartiscan_call_decline">挂断</string>
+    <string name="smartiscan_call_answer">接听</string>
+</resources>

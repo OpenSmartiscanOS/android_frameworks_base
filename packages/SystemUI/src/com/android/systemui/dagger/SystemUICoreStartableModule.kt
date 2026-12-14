@@ -266,6 +266,13 @@ abstract class SystemUICoreStartableModule {
 
     @Binds
     @IntoMap
+    @ClassKey(org.smartiscan.systemui.adapter.SmartiscanCallBanner::class)
+    abstract fun bindSmartiscanCallBanner(
+        impl: org.smartiscan.systemui.adapter.SmartiscanCallBanner
+    ): CoreStartable
+
+    @Binds
+    @IntoMap
     @ClassKey(StatusBarHeadsUpChangeListener::class)
     abstract fun bindStatusBarHeadsUpChangeListener(
         impl: StatusBarHeadsUpChangeListener

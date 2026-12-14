@@ -77,6 +77,8 @@ constructor(
     /** The current state of ongoing calls. */
     val ongoingCallState: StateFlow<OngoingCallModel> =
         activeNotificationsInteractor.ongoingCallNotification
+            // Smartiscan: A11 has no call chip (smartiscan_hide_call_chip)
+            .combine(org.smartiscan.systemui.adapter.SmartiscanCallChip.hidden) { n, hidden -> if (hidden) null else n }
             .flatMapLatest { notification ->
                 createOngoingCallStateFlow(notification = notification)
             }

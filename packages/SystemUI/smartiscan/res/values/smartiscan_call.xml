@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P2.1 stage 2c: A11 incoming call banner (incoming_call_heads_up_layout; "Phone" is the call type line, A11 hang_up / answer) -->
+<resources>
+    <string name="smartiscan_call_type_phone">Phone</string>
+    <string name="smartiscan_call_decline">Decline</string>
+    <string name="smartiscan_call_answer">Answer</string>
+</resources>
