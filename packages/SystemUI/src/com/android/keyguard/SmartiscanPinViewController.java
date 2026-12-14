@@ -85,13 +85,15 @@ public class SmartiscanPinViewController
     }
 
     /**
-     * Digits after which the PIN is submitted without a confirm key: the stored PIN length when the native
-     * auto confirm is on (A16: at least 6 digits). A11 always submits at 4 or 6. TODO(P1.4 stage 3 decision).
+     * Digits after which the PIN is submitted without a confirm key. A11 (KeyguardSimplePasswordView,
+     * getPasswordLengthSmartisan): a 4 or 6 digit PIN goes as soon as it is complete (user 2026-12-14: as A11).
+     * A16 knows the length only once the PIN was verified since boot, or with its own auto confirm on
+     * (at least 6 digits); until then the bottom right key confirms. Other lengths: native auto confirm only.
      */
     int autoSubmitLength() {
         int userId = mSelectedUserInteractor.getSelectedUserId();
         int length = mLockPatternUtils.getPinLength(userId);
-        // User 2026-12-11: native rule. Without auto confirm the bottom right key confirms.
+        if (length == 4 || length == 6) return length;
         if (mLockPatternUtils.isAutoPinConfirmEnabled(userId)
                 && length >= LockPatternUtils.MIN_AUTO_PIN_REQUIREMENT_LENGTH) {
             return length;
@@ -109,10 +111,14 @@ public class SmartiscanPinViewController
             mView.mPad.shakeTip();
         }, false).withResources(mView.getResources());
         mFingerprintTips.attach();
+        resetState();
+    }
+
+    /** Dots and confirm key for the known PIN length (it becomes known after the first unlock since boot). */
+    private void updateSubmitMode() {
         int auto = autoSubmitLength();
         mView.mPad.setDotCount(auto > 0 ? auto : 4);
         mView.mPad.setConfirmFrom(auto > 0 ? -1 : CONFIRM_FROM);
-        resetState();
     }
 
     @Override
@@ -125,6 +131,7 @@ public class SmartiscanPinViewController
 
     @Override
     void resetState() {
+        updateSubmitMode();
         mView.resetState();
         if (mLockedOut) return;
         showDefaultTip();

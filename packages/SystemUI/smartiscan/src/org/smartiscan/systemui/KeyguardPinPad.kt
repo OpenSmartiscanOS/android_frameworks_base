@@ -179,6 +179,7 @@ class KeyguardPinPad(context: Context, private val style: KeyguardSecurityStyle)
     }
 
     fun setDotCount(count: Int) {
+        if (count == dotCount && dots.childCount == count) return
         dotCount = count
         dots.removeAllViews()
         repeat(count) {
