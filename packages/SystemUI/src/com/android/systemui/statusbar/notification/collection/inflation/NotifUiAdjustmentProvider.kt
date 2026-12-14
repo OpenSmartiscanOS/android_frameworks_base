@@ -67,6 +67,8 @@ constructor(
 
     init {
         userTracker.addCallback(userTrackerCallback, HandlerExecutor(handler))
+        // Smartiscan: A11 cards have no minimized rows; re-evaluate when the card style comes or goes (P1.3)
+        org.smartiscan.systemui.adapter.NotificationGeometry.observeFilter { dirtyListeners.forEach(Runnable::run) }
     }
 
     fun addDirtyListener(listener: Runnable) {
@@ -121,6 +123,7 @@ constructor(
     }
 
     private fun isEntryMinimized(entry: NotificationEntry): Boolean {
+        if (org.smartiscan.systemui.adapter.NotificationGeometry.active()) return false // Smartiscan: A11 silent ones are full cards (P1.3)
         val section = entry.section ?: error("Entry must have a section to determine if minimized")
         val parent = entry.parent ?: error("Entry must have a parent to determine if minimized")
         val isMinimizedSection = sectionStyleProvider.isMinimizedSection(section)
