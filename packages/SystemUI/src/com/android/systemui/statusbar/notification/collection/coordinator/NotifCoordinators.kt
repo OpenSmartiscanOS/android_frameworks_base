@@ -39,6 +39,7 @@ class NotifCoordinatorsImpl
 @Inject
 constructor(
     sectionStyleProvider: SectionStyleProvider,
+    private val smartiscanTop: org.smartiscan.systemui.adapter.SmartiscanNotificationTop,
     hideLocallyDismissedNotifsCoordinator: HideLocallyDismissedNotifsCoordinator,
     hideNotifsForOtherUsersCoordinator: HideNotifsForOtherUsersCoordinator,
     keyguardCoordinator: KeyguardCoordinator,
@@ -155,6 +156,7 @@ constructor(
             c.attach(pipeline)
         }
         pipeline.setSections(mOrderedSections)
+        pipeline.setComparators(listOf(smartiscanTop.comparator)) // Smartiscan: per-app pin to top
     }
 
     /*

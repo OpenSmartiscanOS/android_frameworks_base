@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smartiscan_popup_pull_down">아래로 당겨 알림 처리</string>
+    <string name="smartiscan_popup_send">보내기</string>
+    <string name="smartiscan_popup_close">닫기</string>
+    <string name="smartiscan_popup_call">전화</string>
+    <string name="smartiscan_popup_reply_hint">메시지</string>
+    <string name="smartiscan_popup_open">열기</string>
+</resources>

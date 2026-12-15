@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smartiscan_popup_pull_down">向下拉处理通知</string>
+    <string name="smartiscan_popup_send">发送</string>
+    <string name="smartiscan_popup_close">关闭</string>
+    <string name="smartiscan_popup_call">呼叫</string>
+    <string name="smartiscan_popup_reply_hint">键入短信</string>
+    <string name="smartiscan_popup_open">查看</string>
+</resources>

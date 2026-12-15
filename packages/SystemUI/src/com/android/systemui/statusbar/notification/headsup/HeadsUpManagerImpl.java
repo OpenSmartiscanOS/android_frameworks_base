@@ -1456,6 +1456,9 @@ public class HeadsUpManagerImpl
                     remainingTimeoutMs =
                             ((RemainingDuration.UpdatedDuration) remainingDuration).getDuration();
                 }
+                // Smartiscan: per-notification stay time (org.smartiscan.* apps only)
+                remainingTimeoutMs = org.smartiscan.systemui.adapter.SmartiscanHeadsUpStay.stayMs(
+                        mEntry != null ? mEntry.getSbn() : null, remainingTimeoutMs);
                 final long duration = getRecommendedHeadsUpTimeoutMs(remainingTimeoutMs);
                 final long timeoutTimestamp =
                         mPostTime + duration + (extended ? mExtensionTime : 0);

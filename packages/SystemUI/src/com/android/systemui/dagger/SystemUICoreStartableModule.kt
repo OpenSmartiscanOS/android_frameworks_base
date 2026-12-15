@@ -273,6 +273,13 @@ abstract class SystemUICoreStartableModule {
 
     @Binds
     @IntoMap
+    @ClassKey(org.smartiscan.systemui.adapter.SmartiscanSmsPopup::class)
+    abstract fun bindSmartiscanSmsPopup(
+        impl: org.smartiscan.systemui.adapter.SmartiscanSmsPopup
+    ): CoreStartable
+
+    @Binds
+    @IntoMap
     @ClassKey(StatusBarHeadsUpChangeListener::class)
     abstract fun bindStatusBarHeadsUpChangeListener(
         impl: StatusBarHeadsUpChangeListener

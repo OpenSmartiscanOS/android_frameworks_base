@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smartiscan_popup_pull_down">下に引いて通知を処理</string>
+    <string name="smartiscan_popup_send">送信</string>
+    <string name="smartiscan_popup_close">閉じる</string>
+    <string name="smartiscan_popup_call">発信</string>
+    <string name="smartiscan_popup_reply_hint">メッセージを入力</string>
+    <string name="smartiscan_popup_open">開く</string>
+</resources>

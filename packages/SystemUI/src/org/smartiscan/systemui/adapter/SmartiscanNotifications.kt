@@ -46,7 +46,7 @@ object SmartiscanNotifications {
         if (sbn.packageName == SmartiscanCallBanner.DIALER && n.isStyle(Notification.CallStyle::class.java)) {
             return callViews(sbn, systemUi, style)
         }
-        if (!isStandard(n, builder)) return null
+        if (!isStandard(n, builder, sbn.packageName)) return null
         val e = n.extras
         val title = e.getCharSequence(Notification.EXTRA_TITLE_BIG) ?: e.getCharSequence(Notification.EXTRA_TITLE)
         val text = e.getCharSequence(Notification.EXTRA_TEXT)
@@ -77,15 +77,17 @@ object SmartiscanNotifications {
         return Views(v, null, v)
     }
 
-    private fun isStandard(n: Notification, builder: Notification.Builder): Boolean {
+    private fun isStandard(n: Notification, builder: Notification.Builder, pkg: String): Boolean {
         @Suppress("DEPRECATION")
         if (n.contentView != null || n.bigContentView != null || n.headsUpContentView != null) return false
         val style = builder.style
         if (style != null && style !is Notification.BigTextStyle && style !is Notification.InboxStyle &&
             style !is Notification.BigPictureStyle && style.javaClass != Notification.MediaStyle::class.java) return false
         if (n.category == Notification.CATEGORY_CALL) return false
-        // inline reply needs the native action list and remote input view
-        if (n.actions?.any { !it.remoteInputs.isNullOrEmpty() } == true) return false
+        // inline reply needs the native action list and remote input view. Our own apps (org.smartiscan.*) are the
+        // exception: A11 cards have no inline reply (the reply is on the lock screen pop-up), the card skips those actions,
+        // and the A16 native templates would strip the bold of the verification code (cleanUpSpansAndNewLines)
+        if (!pkg.startsWith("org.smartiscan.") && n.actions?.any { !it.remoteInputs.isNullOrEmpty() } == true) return false
         return true
     }
 
@@ -109,7 +111,7 @@ object SmartiscanNotifications {
         val bigText = e.getCharSequence(Notification.EXTRA_BIG_TEXT)
         val lines = e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
         val picture = picture(ctx, e)
-        val actions = n.actions.orEmpty().filter { it.actionIntent != null }.take(3)
+        val actions = n.actions.orEmpty().filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() }.take(3)
         val hasBig = !bigText.isNullOrEmpty() || !lines.isNullOrEmpty() || picture != null
         if (!hasBig && actions.isEmpty()) return null
         val summary = e.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)
