@@ -55,6 +55,11 @@ interface KeyguardHostCallbacks {
     fun onSlideCancelled()
     /** Non-secure swipe finished off screen: dismiss the keyguard. */
     fun onUnlock()
+    /**
+     * The lockscreen started its final slide off screen (non-secure snapToTop, or the verified
+     * slideOut): A11 posts action_keyguard_to_dismiss now so the desktop rises mid-slide.
+     */
+    fun onUnlockSlideStart()
     fun onLaunchCamera()
     /** Wallpaper-only mode (A11 hides the status bar). */
     fun onPureWallpaper(pure: Boolean)
@@ -328,6 +333,7 @@ class KeyguardHostLayout(
         val from = slideOffset
         val to = screenH - toTop
         val d = if (secureSlide) (abs((toTop - currentY) * 1200f / vy)).coerceIn(250f, 600f) else 300f
+        if (!secureSlide) callbacks.onUnlockSlideStart()
         animateSlide(from, to, d.toLong(), ViscousFluidInterpolator, true)
     }
 
@@ -362,6 +368,7 @@ class KeyguardHostLayout(
      */
     fun slideOut(duration: Long) {
         animator?.cancel()
+        callbacks.onUnlockSlideStart()
         val from = slideOffset
         animator = ValueAnimator.ofFloat(from, screenH + px(200f)).apply {
             this.duration = duration

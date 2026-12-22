@@ -458,6 +458,11 @@ class SmartiscanKeyguardSection @Inject constructor(
             // Not secure: show() finds no security screen and finishes the keyguard.
             bouncerInteractor.show(/* isScrimmed= */ true, "SmartiscanKeyguard#unlock")
         }
+        override fun onUnlockSlideStart() {
+            // A11: the launcher starts rising its bricks 150 ms into the 300 ms slide-off
+            // (KeyguardHostView SEND_KEYGUARD_DISMISS_DELAY).
+            SmartiscanKeyguardTouch.sendKeyguardToDismiss(150)
+        }
         override fun onLaunchCamera() {
             charge?.stop(true) // A11 ChargeAnimController.onCameraLaunch
             cameraGestureHelper.get().launchCamera(
@@ -788,6 +793,30 @@ object SmartiscanKeyguardTouch {
     @JvmStatic
     fun slideOut(duration: Long) {
         host?.slideOut(duration)
+    }
+
+    /** True while the A11 lockscreen is the visible blueprint (KeyguardUnlockAnimationController). */
+    @JvmStatic
+    fun hostActive(): Boolean = host?.isShown == true
+
+    private val dismissHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val dismissBroadcast = Runnable {
+        val ctx = host?.context ?: return@Runnable
+        val i = android.content.Intent("action_keyguard_to_dismiss").setPackage("org.smartiscan.launcher")
+        ctx.sendBroadcast(i)
+    }
+
+    /**
+     * A11 action_keyguard_to_dismiss: one-shot hint to our home app that the keyguard is sliding
+     * away, so its unlock animation overlaps the slide. Explicit to the launcher package (A11 sent
+     * it to UserHandle.ALL because its keyguard was a standalone app; ours lives in SystemUI, so no
+     * AMS whitelist hook is needed). Cosmetic only: a spoofed or lost copy at worst plays or skips
+     * an animation, and the launcher keeps USER_PRESENT as the fallback. Fire-and-forget like A11.
+     */
+    @JvmStatic
+    fun sendKeyguardToDismiss(delayMs: Long) {
+        dismissHandler.removeCallbacks(dismissBroadcast)
+        dismissHandler.postDelayed(dismissBroadcast, delayMs)
     }
 
     /** A11 pocket mode: proximity near on the lockscreen, every touch of the shade window is ignored. */

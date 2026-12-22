@@ -707,6 +707,29 @@ constructor(
      */
     private fun playCannedUnlockAnimation() {
         Log.d(TAG, "playCannedUnlockAnimation")
+
+        // Smartiscan P1 stage B: a bright-screen non-swipe unlock (fingerprint, face, lock icon)
+        // plays the A11 sequence instead of the canned surface scale - the desktop appears plainly
+        // under the sliding lockscreen, the tiles rise on action_keyguard_to_dismiss (50 ms), and
+        // the remote animation finishes when the 300 ms slide ends (A11 keyguardDone timing).
+        // Wake-and-unlock keeps the immediate stock path, which is the A11 screen-off jump to the
+        // end state; the swipe path never reaches here (surfaceSwipe active).
+        if (!biometricUnlockControllerLazy.get().isWakeAndUnlock &&
+                org.smartiscan.systemui.adapter.SmartiscanKeyguardTouch.hostActive() &&
+                !org.smartiscan.systemui.adapter.SmartiscanKeyguardTouch.surfaceSwipe) {
+            Log.d(TAG, "playCannedUnlockAnimation: smartiscan slide path")
+            surfaceBehindAlpha = 1f
+            setSurfaceBehindAppearAmount(1f)
+            org.smartiscan.systemui.adapter.SmartiscanKeyguardTouch.slideOut(300)
+            org.smartiscan.systemui.adapter.SmartiscanKeyguardTouch.sendKeyguardToDismiss(50)
+            handler.postDelayed({
+                keyguardViewMediator
+                    .get()
+                    .exitKeyguardAndFinishSurfaceBehindRemoteAnimation(false /* cancelled */)
+            }, 300)
+            return
+        }
+
         playingCannedUnlockAnimation = true
 
         when {
