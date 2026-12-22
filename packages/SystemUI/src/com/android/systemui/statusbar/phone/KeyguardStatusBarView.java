@@ -236,6 +236,11 @@ public class KeyguardStatusBarView extends RelativeLayout {
                 R.dimen.rounded_corner_content_padding);
     }
 
+    /** Smartiscan P1.4: re-evaluate multi-user avatar visibility on keyguard switch hot-toggle. */
+    public void smartiscanRefreshVisibilities() {
+        updateVisibilities();
+    }
+
     private void updateVisibilities() {
         // Multi user avatar is disabled in favor of the user switcher chip
         if (!mKeyguardUserAvatarEnabled) {
@@ -262,7 +267,9 @@ public class KeyguardStatusBarView extends RelativeLayout {
             // If we have no keyguard switcher, the screen width is under 600dp. In this case,
             // we only show the multi-user switch if it's enabled through UserManager as well as
             // by the user.
-            if (mIsUserSwitcherEnabled) {
+            // Smartiscan P1.4: A11 lockscreen status bar does not show the multi-user avatar.
+            if (mIsUserSwitcherEnabled
+                    && !org.smartiscan.systemui.adapter.KeyguardCache.INSTANCE.getState().getValue().getActive()) {
                 mMultiUserAvatar.setVisibility(View.VISIBLE);
             } else {
                 mMultiUserAvatar.setVisibility(View.GONE);

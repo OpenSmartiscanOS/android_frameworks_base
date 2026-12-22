@@ -209,27 +209,49 @@ class KeyguardRuntime @Inject constructor(
         light = false
         blur = null
         val wm = WallpaperManager.getInstance(userTracker.userContext)
+        val dm = context.resources.displayMetrics
+        val target = maxOf(dm.widthPixels, dm.heightPixels)
         val fd = try {
             wm.getWallpaperFile(WallpaperManager.FLAG_LOCK) ?: wm.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)
         } catch (e: RuntimeException) {
             Log.w(TAG, "wallpaper file: $e"); null
-        } ?: return
-        fd.use {
-            val dm = context.resources.displayMetrics
-            val target = maxOf(dm.widthPixels, dm.heightPixels)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, bounds)
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= target) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        }
+        if (fd != null) {
+            fd.use {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, bounds)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= target) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                wallpaper = try {
+                    BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, opts)
+                } catch (e: OutOfMemoryError) {
+                    Log.w(TAG, "wallpaper decode: $e"); null
+                }
+            }
+        } else if (wm.wallpaperInfo == null) {
+            // Static built-in fallback wallpaper (no custom file yet): draw built-in drawable so A11 blur works.
             wallpaper = try {
-                BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, opts)
-            } catch (e: OutOfMemoryError) {
-                Log.w(TAG, "wallpaper decode: $e"); null
+                val d = wm.getBuiltInDrawable(dm.widthPixels, dm.heightPixels, true, 0.5f, 0.5f, WallpaperManager.FLAG_SYSTEM)
+                    ?: wm.getDrawable(WallpaperManager.FLAG_SYSTEM)
+                if (d != null) {
+                    val bw = d.intrinsicWidth.takeIf { it > 0 } ?: dm.widthPixels
+                    val bh = d.intrinsicHeight.takeIf { it > 0 } ?: dm.heightPixels
+                    val scale = minOf(1f, target.toFloat() / maxOf(bw, bh).coerceAtLeast(1))
+                    val w = (bw * scale).roundToInt().coerceAtLeast(1)
+                    val h = (bh * scale).roundToInt().coerceAtLeast(1)
+                    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { bmp ->
+                        val c = Canvas(bmp)
+                        d.setBounds(0, 0, w, h)
+                        d.draw(c)
+                    }
+                } else null
+            } catch (e: Throwable) {
+                Log.w(TAG, "built-in wallpaper fallback: $e"); null
             }
         }
+        if (wallpaper == null) return
         light = wallpaper?.let { isLightClockStrip(it) } ?: false
-        val dm = context.resources.displayMetrics
         blur = wallpaper?.let {
             org.smartiscan.systemui.KeyguardBlurLevels.build(it, dm.widthPixels, dm.heightPixels)
         }

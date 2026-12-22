@@ -503,7 +503,8 @@ constructor(
                     // begins.
                     // If AOD or DREAMING, do not fade in (a fade out occurs instead).
                     awaitCollapse().collect { doFadeIn ->
-                        if (doFadeIn) {
+                        // Smartiscan P1.4 (-11): keep lockscreen notifications/shelf hidden after shade collapse.
+                        if (doFadeIn && !org.smartiscan.systemui.adapter.KeyguardCache.state.value.active) {
                             emit(true)
                         }
                     }

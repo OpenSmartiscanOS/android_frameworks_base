@@ -483,6 +483,8 @@ public class NotificationShadeWindowViewController implements Dumpable {
                         // External touches are never intended to go the hub, only for opening the
                         // shade.
                         && !mHandlingExternalTouch
+                        // Smartiscan P1.4: left swipe on A11 lockscreen opens the camera, not GlanceableHub.
+                        && !org.smartiscan.systemui.adapter.KeyguardCache.INSTANCE.getState().getValue().getActive()
                         && mGlanceableHubContainerController.onTouchEvent(ev)) {
                     // GlanceableHubContainerController is only used pre-flexiglass.
                     return logDownOrFalseResultDispatch(ev,

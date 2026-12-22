@@ -524,11 +524,16 @@ class SmartiscanKeyguardSection @Inject constructor(
         val holder = constraintLayout.findViewById<FrameLayout>(R.id.smartiscan_keyguard_main) ?: return
         job = scope.launch {
             launch {
-                combine(KeyguardCache.state, transitionInteractor.startedKeyguardTransitionStep) { s, step ->
-                    s to step
-                }.collect { (s, step) ->
+                combine(
+                    KeyguardCache.state,
+                    transitionInteractor.startedKeyguardTransitionStep,
+                    transitionInteractor.finishedKeyguardState,
+                ) { s, step, finished ->
+                    Triple(s, step, finished)
+                }.collect { (s, step, finished) ->
                     val to = step.to
-                    hiddenByState = to in HIDDEN
+                    val goneOrOccluded = finished == KeyguardState.GONE || finished == KeyguardState.OCCLUDED
+                    hiddenByState = to in HIDDEN || goneOrOccluded
                     bouncerState = to == KeyguardState.PRIMARY_BOUNCER ||
                         step.from == KeyguardState.PRIMARY_BOUNCER
                     val style = s.style
@@ -579,8 +584,7 @@ class SmartiscanKeyguardSection @Inject constructor(
                     holder.visibility = if (hiddenByState) View.INVISIBLE else View.VISIBLE
                     updatePocket()
                     // The camera curtain stays until the camera occludes the keyguard (or it is gone).
-                    cameraLayer?.visibility = if (step.transitionState == TransitionState.FINISHED &&
-                            (to == KeyguardState.OCCLUDED || to == KeyguardState.GONE) || hiddenByState)
+                    cameraLayer?.visibility = if (goneOrOccluded || to in HIDDEN)
                         View.INVISIBLE else View.VISIBLE
                     wallpaperView?.bitmap = s.wallpaper
                     blurView?.wallpaper = s.wallpaper

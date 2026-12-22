@@ -54,6 +54,7 @@ class KeyguardStatusBar @Inject constructor(
                     row.visibility = if (active) View.VISIBLE else View.GONE
                     updateHeight(bar)
                     carrier.visibility = if (active) View.GONE else View.VISIBLE
+                    (bar as? com.android.systemui.statusbar.phone.KeyguardStatusBarView)?.smartiscanRefreshVisibilities()
                     if (!active) { icons.removeAllViews(); drawables.clear(); return@collect }
                     val visible = data.visibleIcons.take(data.iconLimit.coerceAtLeast(0))
                     val loaded = withContext(bgContext) {
