@@ -15,20 +15,56 @@
 ** limitations under the License.
 */
 -->
-<!-- This should be kept in sync with task_open_enter_cross_profile_apps.xml -->
-<!-- This should be kept in sync with cross_profile_apps_thumbnail_enter.xml -->
-<set xmlns:android="http://schemas.android.com/apk/res/android"
-     android:shareInterpolator="false"
-     android:zAdjustment="top"
-     android:hasRoundedCorners="true">
 
-    <translate
-        android:fromXDelta="105%"
-        android:toXDelta="0"
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="#00000000"
+    android:shareInterpolator="false"
+    android:zAdjustment="top">
+
+    <alpha
+        android:fromAlpha="0"
+        android:toAlpha="1.0"
         android:fillEnabled="true"
         android:fillBefore="true"
         android:fillAfter="true"
-        android:interpolator="@interpolator/fast_out_extra_slow_in"
-        android:startOffset="0"
-        android:duration="500"/>
+        android:startOffset="180"
+        android:duration="200" />
+
+    <scale
+        android:fromXScale="0.5"
+        android:toXScale="1.0"
+        android:fromYScale="0.5"
+        android:toYScale="1.0"
+        android:pivotX="50%p"
+        android:pivotY="50%p"
+        android:fillEnabled="true"
+        android:fillBefore="false"
+        android:fillAfter="true"
+        android:interpolator="@interpolator/accelerate_decelerate"
+        android:duration="600" />
+
+    <set
+        android:zAdjustment="bottom"
+        android:duration="300">
+        <translate
+            android:fromXDelta="0%p"
+            android:toXDelta="40%p"
+            android:fillEnabled="true"
+            android:fillBefore="false"
+            android:fillAfter="true"
+            android:interpolator="@interpolator/accelerate_quad" />
+    </set>
+
+    <set
+        android:zAdjustment="top"
+        android:startOffset="300"
+        android:duration="300">
+        <translate
+            android:fromXDelta="0%p"
+            android:toXDelta="160%p"
+            android:fillEnabled="true"
+            android:fillBefore="false"
+            android:fillAfter="true"
+            android:interpolator="@interpolator/decelerate_quad" />
+    </set>
 </set>
